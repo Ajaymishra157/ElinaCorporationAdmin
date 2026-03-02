@@ -53,6 +53,9 @@ export const ENDPOINTS = {
   add_staff_vehicle_records: `${BASE_URL}add_staff_vehicle_records.php`,
   list_staff_vehicle_records: `${BASE_URL}list_staff_vehicle_records.php`,
   subadmin_vehicle_history_search: `${BASE_URL}subadmin_vehicle_history_search.php`,
+  app_setting_time: `${BASE_URL}app_setting_time.php`,
+  update_time_setting: `${BASE_URL}update_time_setting.php`,
+  update_sync_status: `${BASE_URL}update_sync_status.php`,
 
 
   Finance_List: (rentAgencyId, staff_id) =>

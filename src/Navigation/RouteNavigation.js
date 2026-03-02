@@ -39,6 +39,7 @@ import VehicleUploadList from '../Screens/VehicleUploadList';
 import AgencyFinanceList from '../Screens/AgencyFinanceList';
 import WebviewScreen from '../Screens/WebviewScreen';
 import StaffVehicleRecords from '../Screens/StaffVehicleRecords';
+import AppSetting from '../Screens/AppSetting';
 
 
 const Stack = createNativeStackNavigator();
@@ -149,6 +150,7 @@ const RouteNavigation = () => {
         <Stack.Screen name='AgencyFinanceList' component={AgencyFinanceList} options={{ headerShown: false }} />
         <Stack.Screen name='WebviewScreen' component={WebviewScreen} options={{ headerShown: false }} />
         <Stack.Screen name='StaffVehicleRecords' component={StaffVehicleRecords} options={{ headerShown: false }} />
+        <Stack.Screen name='AppSetting' component={AppSetting} options={{ headerShown: false }} />
       </Stack.Navigator>
     </NavigationContainer>
   );

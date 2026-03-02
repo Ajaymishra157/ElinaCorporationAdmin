@@ -10,8 +10,7 @@ import {
   TouchableWithoutFeedback,
   TextInput,
   FlatList,
-  Image,
-  Keyboard
+  Image
 } from 'react-native';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ENDPOINTS } from '../CommonFiles/Constant';
@@ -29,20 +28,23 @@ import MapView, { Marker } from 'react-native-maps';
 import Geocoder from 'react-native-geocoding';
 import SearchHistoryShimmer from '../Component/SearchHistoryShimmer';
 import MaterialIcons from 'react-native-vector-icons/MaterialIcons';
+// import { getGoogleApiKey } from '../CommonFiles/LocationService';
 
-Geocoder.init('AIzaSyA_ksjOCGFxVCnhjJ1Zj4BBhJIaD4nlpfM');
+Geocoder.init('AIzaSyBvoWcgSBGvofFvJi2tPnOyr7mj7Plc1pk');
 
 
 const SearchHistory = () => {
   const History = require('../assets/images/history.png');
   const navigation = useNavigation();
 
+  // const [geoReady, setGeoReady] = useState(false);
   const [SearchHistory, setSearchHistory] = useState([]);
   const [SearchLoading, setSearchLoading] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [location, setLocation] = useState(null);
   const [originalSearchHistory, setOriginalSearchHistory] = useState([]);
-  const [keyboardVisible, setKeyboardVisible] = useState(false);
+
+
 
   const [page, setPage] = useState(1); // Page number for pagination
   const itemsPerPage = 20; // Number of items to load per page
@@ -71,6 +73,31 @@ const SearchHistory = () => {
 
   const [permissions, setPermissions] = useState({});
   const [loading, setLoading] = useState(false);
+
+  // useEffect(() => {
+  //   const initGeocoder = async () => {
+  //     try {
+  //       const apiKey = await getGoogleApiKey();
+
+  //       if (!apiKey) {
+  //         console.log('❌ Google API key not received');
+  //         return;
+  //       }
+
+  //       console.log('🔑 Google API Key:', apiKey);
+
+  //       Geocoder.init(apiKey, { language: 'en' });
+  //       setGeoReady(true);
+
+  //       console.log('✅ Geocoder initialized dynamically');
+  //     } catch (err) {
+  //       console.log('❌ Geocoder init failed:', err.message);
+  //     }
+  //   };
+
+  //   initGeocoder();
+  // }, []);
+
 
   const fetchPermissions = async () => {
     setLoading(true);
@@ -122,20 +149,6 @@ const SearchHistory = () => {
 
   useEffect(() => {
     fetchPermissions();
-  }, []);
-
-  useEffect(() => {
-    const keyboardDidShowListener = Keyboard.addListener('keyboardDidShow', () => {
-      setKeyboardVisible(true);
-    });
-    const keyboardDidHideListener = Keyboard.addListener('keyboardDidHide', () => {
-      setKeyboardVisible(false);
-    });
-
-    return () => {
-      keyboardDidShowListener.remove();
-      keyboardDidHideListener.remove();
-    };
   }, []);
 
 
@@ -337,13 +350,22 @@ const SearchHistory = () => {
 
 
   const loadMoreData = () => {
-    if (loadingMore || allLoaded) return;
+    // ✅ All possible conditions check karo
+    if (loadingMore || allLoaded || SearchHistory.length === 0 || SearchLoading) {
+      console.log('Preventing load more:', {
+        loadingMore,
+        allLoaded,
+        dataLength: SearchHistory.length,
+        SearchLoading
+      });
+      return;
+    }
+
+    console.log('Loading more data for page:', page + 1);
 
     if (isSearchActive) {
-      // If search is active, load more search results
       handleSearch(currentSearch, page + 1);
     } else {
-      // If not searching, load more from normal API
       SearchHistoryApi(fromDate, tillDate, page + 1);
     }
   };
@@ -435,15 +457,21 @@ const SearchHistory = () => {
   const [hasSearched, setHasSearched] = useState(false);
 
   const SearchHistoryApi = async (fromdate, tilldate, pageNumber = 1) => {
+    console.log('Fetching page xxxxxxxx:', pageNumber);
 
-    console.log('Fetching page:', pageNumber, 'from', fromdate, 'to', tilldate);
+    // ✅ Pehle hi check karo agar allLoaded hai toh return
+    if (allLoadedRef.current && pageNumber !== 1) {
+      console.log('All data already loaded, returning...');
+      return;
+    }
 
-    if (allLoadedRef.current) return;
-
+    if (pageNumber == 1) {
+      console.log("First page - resetting allLoaded");
+      setAllLoaded(false);
+    }
 
     setLoadingMore(true);
     try {
-
       const storedAgencyId = await AsyncStorage.getItem('rent_agency_id');
       const rentAgencyId = storedAgencyId !== null ? parseInt(storedAgencyId, 10) : null;
       console.log('Fetching page2:', pageNumber, 'from', fromdate, 'to', tilldate, 'rent Agency Id', rentAgencyId);
@@ -455,7 +483,7 @@ const SearchHistory = () => {
           from_date: fromdate,
           till_date: tilldate,
           rent_agency_id: rentAgencyId,
-          page: pageNumber.toString(), // ✅ page bhejna
+          page: pageNumber.toString(),
         }),
       });
 
@@ -465,31 +493,40 @@ const SearchHistory = () => {
       if (result.code === 200) {
         console.log("success hua search api main");
         if (pageNumber === 1) {
-          // page 1 → replace data
           setSearchHistory(result.payload);
-
         } else {
-          // page 2+ → append
           setSearchHistory((prev) => [...prev, ...result.payload]);
-
         }
 
         // Agar payload ka size 0 hai → sab data load ho gaya
         if (result.payload.length === 0) {
+          console.log('No more data - setting allLoaded to true');
           setAllLoaded(true);
         } else {
           setAllLoaded(false);
         }
 
-        setPage(pageNumber); // current page update
+        setPage(pageNumber);
       } else {
-        if (pageNumber === 1) setSearchHistory([]);
+        // ✅ YEH IMPORTANT HAI - 404 error mein bhi allLoaded true karo
+        if (result.code === 404) {
+          console.log('No records found - setting allLoaded to true');
+          setAllLoaded(true);
+        }
+
+        if (pageNumber === 1) {
+          setSearchHistory([]);
+          setAllLoaded(true); // ✅ First page pe bhi error aaye toh allLoaded true
+        }
 
         console.log('Error loading data', result.message || result.code);
-
       }
     } catch (error) {
       console.log('Error fetching data:', error.message);
+      // ✅ Error case mein bhi allLoaded true karo
+      if (pageNumber !== 1) {
+        setAllLoaded(true);
+      }
     } finally {
       setLoadingMore(false);
       setSearchLoading(false);
@@ -549,17 +586,17 @@ const SearchHistory = () => {
       const result = await response.json();
 
       if (result.code == 200) {
-        console.log('search inside search')
+        console.log('search inside search - success');
         if (pageNumber === 1) {
-
           setSearchHistory(result.payload);
-
         } else {
-          console.log('merge')
+          console.log('merge search results');
           setSearchHistory((prev) => [...prev, ...result.payload]);
         }
 
+        // ✅ Agar payload empty hai toh allLoaded true karo
         if (result.payload.length === 0) {
+          console.log('No more search data - setting allLoaded to true');
           setAllLoaded(true);
         } else {
           setAllLoaded(false);
@@ -567,11 +604,25 @@ const SearchHistory = () => {
 
         setPage(pageNumber);
       } else {
-        if (pageNumber === 1) setSearchHistory([]);
-        // console.log('Search API error', result.message || result.code);
+        // ✅ YEH IMPORTANT - Search API mein bhi error case handle karo
+        console.log('Search API error', result.message || result.code);
+
+        if (pageNumber === 1) {
+          setSearchHistory([]);
+        }
+
+        // ✅ 404 ya koi bhi error aaye toh allLoaded true karo
+        if (result.code === 404 || pageNumber > 1) {
+          console.log('Search error - setting allLoaded to true');
+          setAllLoaded(true);
+        }
       }
     } catch (error) {
       console.log('Search API error:', error);
+      // ✅ Error case mein bhi allLoaded true karo
+      if (pageNumber !== 1) {
+        setAllLoaded(true);
+      }
     } finally {
       setLoadingMore(false);
       setSearchLoading(false);
@@ -734,7 +785,7 @@ const SearchHistory = () => {
 
 
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginBottom: 10 }}>
-        <View style={{ width: '100%', flexDirection: 'row', flexWrap: 'wrap' }}>
+        <View style={{ width: '50%', flexDirection: 'row', flexWrap: 'wrap' }}>
           <Text style={{ fontSize: 12, color: '#888', fontFamily: 'Inter-Regular' }}>Agg No</Text>
           <Text style={{ fontSize: 12, color: '#333', fontFamily: 'Inter-Regular' }}> : </Text>
           <Text
@@ -748,6 +799,7 @@ const SearchHistory = () => {
             {item.vehicle_agreement_no || '----'}
           </Text>
         </View>
+
 
 
       </View>
@@ -793,6 +845,8 @@ const SearchHistory = () => {
 
       if (result.code === 200) {
         const staffStatus = result?.payload?.[0]?.staff_status;
+        const userType = result?.payload?.[0]?.user_type;
+        await AsyncStorage.setItem('user_type', userType);
 
         if (staffStatus === 'Deactive') {
 
@@ -1043,7 +1097,6 @@ const SearchHistory = () => {
                 </Text>
               ) : null
             }
-            contentContainerStyle={{ paddingBottom: keyboardVisible ? 340 : 80 }}
           />
         )}
 

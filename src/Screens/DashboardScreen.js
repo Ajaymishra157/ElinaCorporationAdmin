@@ -9,6 +9,7 @@ import Bottomtab from '../Component/Bottomtab';
 import { ENDPOINTS } from '../CommonFiles/Constant';
 import WelcomeShimmer from '../Component/WelcomeShimmer';
 import RNExitApp from 'react-native-exit-app';
+import Ionicons from 'react-native-vector-icons/Ionicons'
 
 const DashboardScreen = () => {
   const [ConfrimationModal, setConfrimationModal] = useState(false);
@@ -636,6 +637,63 @@ const DashboardScreen = () => {
                   Search History
                 </Text>
               </TouchableOpacity>
+            </View>
+
+            <View
+              style={{
+                flexDirection: 'row',
+                justifyContent: 'space-between',
+                width: '100%',
+                marginTop: 30,
+                paddingHorizontal: 15,
+              }}>
+              <TouchableOpacity
+                style={{
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  backgroundColor: 'white',
+                  borderRadius: 15,
+                  width: 100,
+                  height: 120,
+                  padding: 10,
+                  shadowColor: '#000',
+                  shadowOffset: { width: 0, height: 4 },
+                  shadowOpacity: 0.1,
+                  shadowRadius: 6,
+                  elevation: 8, // For Android
+                }}
+                onPress={() => {
+                  navigation.navigate('AppSetting');
+                }}
+              >
+                <View
+                  style={{
+                    width: 50,
+                    height: 50,
+                    borderRadius: 30,
+                    backgroundColor: 'white',
+                    justifyContent: 'center',
+                    alignItems: 'center',
+                    marginBottom: 10,
+                    borderWidth: 1,
+                    borderColor: 'red', // Royal Blue
+                  }}
+                >
+                  <Ionicons name="settings-outline" size={25} color="red" />
+
+                </View>
+                <Text
+                  style={{
+                    color: 'black',
+                    fontSize: 12,
+                    textAlign: 'center',
+                    fontFamily: 'Inter-Medium',
+                  }}
+                >
+                  App Settings
+                </Text>
+              </TouchableOpacity>
+
             </View>
 
             {/* <View
@@ -1622,175 +1680,175 @@ const DashboardScreen = () => {
           );
         })()}
 
-        <Modal
-          animationType="fade"
-          transparent={true}
-          visible={ConfrimationModal}
-          onRequestClose={closeconfirmodal}>
-          <TouchableOpacity
-            style={{
-              flex: 1,
-              justifyContent: 'center',
-              alignItems: 'center',
-              backgroundColor: 'rgba(0, 0, 0, 0.5)',
-            }}
-            onPress={closeconfirmodal}
-            activeOpacity={1}>
-            <View
-              style={{
-                backgroundColor: 'white',
-                padding: 20,
-                borderRadius: 8,
-                width: '80%',
-                alignItems: 'center',
-              }}
-              onStartShouldSetResponder={() => true} // Prevent modal from closing on content click
-              onTouchEnd={e => e.stopPropagation()}>
-              <Text style={{
-                fontSize: 18, fontWeight: 'bold', marginBottom: 10, color: 'black', fontFamily: 'Inter-Medium'
-              }}>
-                Logout
-              </Text>
-              <Text style={{ fontSize: 14, marginBottom: 20, textAlign: 'center', color: 'black', fontFamily: 'Inter-Medium' }}>
-                Are you sure you want to Logout ?
-              </Text>
 
-              <View
-                style={{
-                  flexDirection: 'row',
-                  justifyContent: 'space-between',
-                  width: '100%',
-                }}>
-                <TouchableOpacity
-                  style={{
-                    backgroundColor: '#ddd',
-                    padding: 10,
-                    borderRadius: 5,
-                    width: '45%',
-                    justifyContent: 'center',
-                    alignItems: 'center',
-                  }}
-                  onPress={closeconfirmodal}>
-                  <Text
-                    style={{
-                      color: 'black',
-                      fontWeight: 'bold',
-                      fontFamily: 'Inter-Regular',
-                    }}>
-                    No
-                  </Text>
-                </TouchableOpacity>
-                <TouchableOpacity
-                  style={{
-                    backgroundColor: colors.Brown,
-                    padding: 10,
-                    borderRadius: 5,
-                    width: '45%',
-                    justifyContent: 'center',
-                    alignItems: 'center',
-                  }}
-                  onPress={confirmLogout}>
-                  <Text
-                    style={{
-                      color: 'white',
-                      fontWeight: 'bold',
-                      fontFamily: 'Inter-Regular',
-                    }}>
-                    Yes
-                  </Text>
-                </TouchableOpacity>
-              </View>
-            </View>
-          </TouchableOpacity>
-        </Modal>
-
-        <Modal
-          animationType="fade"
-          transparent={true}
-          visible={CloseAppModal}
-          onRequestClose={closeExitModal}>
-          <TouchableOpacity
-            style={{
-              flex: 1,
-              justifyContent: 'center',
-              alignItems: 'center',
-              backgroundColor: 'rgba(0, 0, 0, 0.5)',
-            }}
-            onPress={closeExitModal}
-            activeOpacity={1}>
-            <View
-              style={{
-                backgroundColor: 'white',
-                padding: 20,
-                borderRadius: 8,
-                width: '80%',
-                alignItems: 'center',
-              }}
-              onStartShouldSetResponder={() => true} // Prevent modal from closing on content click
-              onTouchEnd={e => e.stopPropagation()}>
-              <Text style={{
-                fontSize: 18, fontWeight: 'bold', marginBottom: 10, color: 'black', fontFamily: 'Inter-Medium'
-              }}>
-                Confirmation
-              </Text>
-              <Text style={{ fontSize: 14, marginBottom: 20, textAlign: 'center', color: 'black', fontFamily: 'Inter-Medium' }}>
-                Are you sure you want to Really Exit ?
-              </Text>
-
-              <View
-                style={{
-                  flexDirection: 'row',
-                  justifyContent: 'space-between',
-                  width: '100%',
-                }}>
-                <TouchableOpacity
-                  style={{
-                    backgroundColor: '#ddd',
-                    padding: 10,
-                    borderRadius: 5,
-                    width: '45%',
-                    justifyContent: 'center',
-                    alignItems: 'center',
-                  }}
-                  onPress={closeExitModal}>
-                  <Text
-                    style={{
-                      color: 'black',
-                      fontWeight: 'bold',
-                      fontFamily: 'Inter-Regular',
-                    }}>
-                    No
-                  </Text>
-                </TouchableOpacity>
-                <TouchableOpacity
-                  style={{
-                    backgroundColor: colors.Brown,
-                    padding: 10,
-                    borderRadius: 5,
-                    width: '45%',
-                    justifyContent: 'center',
-                    alignItems: 'center',
-                  }}
-                  onPress={confirmExit}>
-                  <Text
-                    style={{
-                      color: 'white',
-                      fontWeight: 'bold',
-                      fontFamily: 'Inter-Regular',
-                    }}>
-                    Yes
-                  </Text>
-                </TouchableOpacity>
-              </View>
-            </View>
-          </TouchableOpacity>
-        </Modal>
 
 
 
       </ScrollView>
+      <Modal
+        animationType="fade"
+        transparent={true}
+        visible={ConfrimationModal}
+        onRequestClose={closeconfirmodal}>
+        <TouchableOpacity
+          style={{
+            flex: 1,
+            justifyContent: 'center',
+            alignItems: 'center',
+            backgroundColor: 'rgba(0, 0, 0, 0.5)',
+          }}
+          onPress={closeconfirmodal}
+          activeOpacity={1}>
+          <View
+            style={{
+              backgroundColor: 'white',
+              padding: 20,
+              borderRadius: 8,
+              width: '80%',
+              alignItems: 'center',
+            }}
+            onStartShouldSetResponder={() => true} // Prevent modal from closing on content click
+            onTouchEnd={e => e.stopPropagation()}>
+            <Text style={{
+              fontSize: 18, fontWeight: 'bold', marginBottom: 10, color: 'black', fontFamily: 'Inter-Medium'
+            }}>
+              Logout
+            </Text>
+            <Text style={{ fontSize: 14, marginBottom: 20, textAlign: 'center', color: 'black', fontFamily: 'Inter-Medium' }}>
+              Are you sure you want to Logout ?
+            </Text>
 
-      <View style={{ flex: 1, justifyContent: 'flex-end' }}>
+            <View
+              style={{
+                flexDirection: 'row',
+                justifyContent: 'space-between',
+                width: '100%',
+              }}>
+              <TouchableOpacity
+                style={{
+                  backgroundColor: '#ddd',
+                  padding: 10,
+                  borderRadius: 5,
+                  width: '45%',
+                  justifyContent: 'center',
+                  alignItems: 'center',
+                }}
+                onPress={closeconfirmodal}>
+                <Text
+                  style={{
+                    color: 'black',
+                    fontWeight: 'bold',
+                    fontFamily: 'Inter-Regular',
+                  }}>
+                  No
+                </Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={{
+                  backgroundColor: colors.Brown,
+                  padding: 10,
+                  borderRadius: 5,
+                  width: '45%',
+                  justifyContent: 'center',
+                  alignItems: 'center',
+                }}
+                onPress={confirmLogout}>
+                <Text
+                  style={{
+                    color: 'white',
+                    fontWeight: 'bold',
+                    fontFamily: 'Inter-Regular',
+                  }}>
+                  Yes
+                </Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </TouchableOpacity>
+      </Modal>
+
+      <Modal
+        animationType="fade"
+        transparent={true}
+        visible={CloseAppModal}
+        onRequestClose={closeExitModal}>
+        <TouchableOpacity
+          style={{
+            flex: 1,
+            justifyContent: 'center',
+            alignItems: 'center',
+            backgroundColor: 'rgba(0, 0, 0, 0.5)',
+          }}
+          onPress={closeExitModal}
+          activeOpacity={1}>
+          <View
+            style={{
+              backgroundColor: 'white',
+              padding: 20,
+              borderRadius: 8,
+              width: '80%',
+              alignItems: 'center',
+            }}
+            onStartShouldSetResponder={() => true} // Prevent modal from closing on content click
+            onTouchEnd={e => e.stopPropagation()}>
+            <Text style={{
+              fontSize: 18, fontWeight: 'bold', marginBottom: 10, color: 'black', fontFamily: 'Inter-Medium'
+            }}>
+              Confirmation
+            </Text>
+            <Text style={{ fontSize: 14, marginBottom: 20, textAlign: 'center', color: 'black', fontFamily: 'Inter-Medium' }}>
+              Are you sure you want to Really Exit ?
+            </Text>
+
+            <View
+              style={{
+                flexDirection: 'row',
+                justifyContent: 'space-between',
+                width: '100%',
+              }}>
+              <TouchableOpacity
+                style={{
+                  backgroundColor: '#ddd',
+                  padding: 10,
+                  borderRadius: 5,
+                  width: '45%',
+                  justifyContent: 'center',
+                  alignItems: 'center',
+                }}
+                onPress={closeExitModal}>
+                <Text
+                  style={{
+                    color: 'black',
+                    fontWeight: 'bold',
+                    fontFamily: 'Inter-Regular',
+                  }}>
+                  No
+                </Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={{
+                  backgroundColor: colors.Brown,
+                  padding: 10,
+                  borderRadius: 5,
+                  width: '45%',
+                  justifyContent: 'center',
+                  alignItems: 'center',
+                }}
+                onPress={confirmExit}>
+                <Text
+                  style={{
+                    color: 'white',
+                    fontWeight: 'bold',
+                    fontFamily: 'Inter-Regular',
+                  }}>
+                  Yes
+                </Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </TouchableOpacity>
+      </Modal>
+      <View style={{}}>
         <Bottomtab />
       </View>
     </View>

@@ -27,11 +27,9 @@ import DateTimePicker from '@react-native-community/datetimepicker';
 import AntDesign from 'react-native-vector-icons/AntDesign'
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import FileViewer from 'react-native-file-viewer';
-import FontAwesome from 'react-native-vector-icons/FontAwesome';
 
 const CreateIntimation = () => {
   const whatsapp = require('../assets/images/whatsapp.png');
-  const Map = require('../assets/images/map.png');
 
 
 
@@ -57,8 +55,6 @@ const CreateIntimation = () => {
 
   const [ReppoAgency, setReppoAgency] = useState('');
 
-  const [keyboardVisible, setKeyboardVisible] = useState(false);
-
   const [AreaAddress, setAreaAddress] = useState('');
   const [areaNameError, setAreaNameError] = useState('');
   const [IntimationLoading, setIntimationLoading] = useState(false)
@@ -80,7 +76,13 @@ const CreateIntimation = () => {
   const [financeName, setfinanceName] = useState('');
   const [EntryTime, setEntryTime] = useState('');
 
+  const [ReppoAddress, setReppoAddress] = useState('');
 
+  const [customerNameError, setCustomerNameError] = useState('');
+  const [productError, setProductError] = useState('');
+  const [rcNoerror, setRCNoError] = useState('');
+
+  const [keyboardVisible, setKeyboardVisible] = useState(false);
 
 
 
@@ -98,11 +100,14 @@ const CreateIntimation = () => {
   const [PostPdfLoading, setPostPdfLoading] = useState(false);
 
 
-  // ✅ NEW: Validation states
-  const [customerNameError, setCustomerNameError] = useState('');
-  const [productError, setProductError] = useState('');
-  const [rcNoerror, setRCNoError] = useState('');
 
+
+
+
+  // Fetch area list from the API
+  useEffect(() => {
+    fetchAreaList();
+  }, []);
 
 
 
@@ -118,13 +123,6 @@ const CreateIntimation = () => {
       keyboardDidShowListener.remove();
       keyboardDidHideListener.remove();
     };
-  }, []);
-
-
-
-  // Fetch area list from the API
-  useEffect(() => {
-    fetchAreaList();
   }, []);
 
 
@@ -162,9 +160,8 @@ const CreateIntimation = () => {
       const defaultArea = filteredAreaList[0]; // First area in the list
       setSelectedArea(defaultArea.manage_area_name);
       setselectedAreaId(defaultArea.manage_email_id);
-      setAreaEmail(defaultArea.manage_emailid);
-      setAreaAddress(defaultArea.manage_address);
-
+      setAreaEmail(defaultArea.manage_emailid); // Add this line
+      setAreaAddress(defaultArea.manage_address); // Add this line
 
     }
   }, [filteredAreaList]);
@@ -198,7 +195,7 @@ const CreateIntimation = () => {
   const [SendAgency, setSendAgency] = useState('');
   console.log('selected type', selectedType);
   const [AgencyData] = useState([
-    { label: 'ELINA CORPORATION', value: 'Elina Corporation' },
+    { label: 'ELINA CORPORATION', value: 'elina corporation' },
 
   ]);
   const [AgencyError, setAgencyError] = useState('');
@@ -207,59 +204,31 @@ const CreateIntimation = () => {
 
 
   useEffect(() => {
-    // Get today's date in the format DD-MM-YYYY
+    // Get today's date in DD/MM/YYYY format
     const today = new Date();
     const day = String(today.getDate()).padStart(2, '0');
     const month = String(today.getMonth() + 1).padStart(2, '0');
     const year = today.getFullYear();
-    const formattedDate = `${day}-${month}-${year}`;
+    const formattedDate = `${day}/${month}/${year}`;
     setDate(formattedDate);
 
     // Get current time and subtract 15 minutes if 'Confirm'
     let currentTime = new Date();
-
-    // If selectedType is 'Confirm', subtract 15 minutes
     if (selectedType === 'Confirm') {
       currentTime = new Date(currentTime.getTime() - 15 * 60 * 1000); // Subtract 15 minutes
     }
 
-    // Format the time in HH:MM format
-    const hours = String(currentTime.getHours()).padStart(2, '0');
+    // Convert to 12-hour format with AM/PM
+    let hours = currentTime.getHours();
     const minutes = String(currentTime.getMinutes()).padStart(2, '0');
-    const formattedTime = `${hours}:${minutes}`;
+    const ampm = hours >= 12 ? 'PM' : 'AM';
+    hours = hours % 12;
+    hours = hours ? hours : 12; // the hour '0' should be '12'
+    const formattedTime = `${hours}:${minutes} ${ampm}`;
+
     setTime(formattedTime);
-    setSelectedTime(currentTime); // Set the initial selected time after subtracting 15 minutes if 'Confirm'
+    setSelectedTime(currentTime); // Keep original Date object if needed
   }, [selectedType]);
-
-
-  // ✅ NEW: Validation function
-  const validateForm = () => {
-    let isValid = true;
-
-    // Reset previous errors
-    setCustomerNameError('');
-    setProductError('');
-    setRCNoError('');
-
-    // Validate Customer Name
-    if (!customerName || customerName.trim() === '') {
-      setCustomerNameError('Customer Name is required');
-      isValid = false;
-    }
-
-    // Validate Product
-    if (!product || product.trim() === '') {
-      setProductError('Product is required');
-      isValid = false;
-    }
-
-    if (!rcNo || rcNo.trim() === '') {
-      setRCNoError('Rc No is required');
-      isValid = false;
-    }
-
-    return isValid;
-  };
 
   // Function to handle time selection
   const handleTimeChange = (event, selectedDate) => {
@@ -308,8 +277,37 @@ const CreateIntimation = () => {
     setCurrentDate(getCurrentDate());
   }, []); //
 
+
+  // ✅ NEW: Validation function
+  const validateForm = () => {
+    let isValid = true;
+
+    // Reset previous errors
+    setCustomerNameError('');
+    setProductError('');
+    setRCNoError('');
+
+    // Validate Customer Name
+    if (!customerName || customerName.trim() === '') {
+      setCustomerNameError('Customer Name is required');
+      isValid = false;
+    }
+
+    // Validate Product
+    if (!product || product.trim() === '') {
+      setProductError('Product is required');
+      isValid = false;
+    }
+
+    if (!rcNo || rcNo.trim() === '') {
+      setRCNoError('Rc No is required');
+      isValid = false;
+    }
+
+    return isValid;
+  };
+
   const AddIntimation = async (shouldNavigateBack = true) => {
-    // ✅ ADD VALIDATION BEFORE SUBMITTING
     if (!validateForm()) {
 
       return null;
@@ -369,7 +367,7 @@ const CreateIntimation = () => {
           product: product,
           customer_name: customerName,
           customer_address: 'NA',
-          reppo_address: 'NA',
+          reppo_address: ReppoAddress,
           confirm_status: selectedType,
           agency_select: SelectedAgency,
           finance_name: financeName,
@@ -407,7 +405,6 @@ const CreateIntimation = () => {
     } finally {
       setIntimationLoading(false)
     }
-    return null;
 
   };
 
@@ -446,227 +443,6 @@ const CreateIntimation = () => {
   useEffect(() => {
     requestStoragePermission();
   }, []);
-  const PreDownloadPDF = async () => {
-
-    // Validate before proceeding
-    if (!validateForm()) {
-
-      return;
-    }
-
-    AddIntimation();
-
-    setPrePdfLoading(true);
-
-
-
-
-    const htmlContent = `
-    <html>
-      <head>
-       <style>
-          body {
-            font-family: 'Inter-Regular';
-            font-size: 14px;
-            color: black;
-            padding: 20px;
-            background-color: white;
-          }
-          table {
-            width: 75%;
-            border-collapse: collapse;
-            margin-top: 20px;
-          }
-          th, td {
-            padding: 10px;
-            text-align: left;
-       
-    
-          }
-          th {
-            font-weight: bold;
-          }
-          .header-title {
-            text-align: center;
-            font-size: 14px;
-            font-weight: bold;
-            margin-bottom: 15px;
-          }
-             .header-text{
-                  text-decoration: underline;
-                  }
-          .static-text {
-            font-size: 14px;
-            margin-Top: 10px;
-            margin-bottom: 10px;
-            text-align: justify;
-          }
-            .static-Top {
-
-
-
-font-size: 14px;
-
-}
-
-          .details-row {
-            display: flex;
-            justify-content: space-between;
-            margin-top: 15px;
-          }
-          .details-row div {
-            width: 40%; /* Both left and right columns take up nearly half the space */
-          }
-          .static-name {
-width: 40%;
-display: flex;
-flex-direction: row;
-justify-content: space-between;
-font-size: 14px;
-margin-bottom: 10px;
-}
-
-
-        </style>
-      </head>
-      <body>
-        <!-- Header -->
-        <div class="header-title"><h3 class="header-text" style="text-align:center">PRE Intimation of Repossession to Police Station</h3></div>
-        <!-- Static Message -->
-        <div class="static-Top">
-
-          To</br>
-          Police Inspector,</br>
-          ${AreaAddress && AreaAddress.trim() !== '' ? AreaAddress : '------'}</br>
-          ${selectedArea && selectedArea.trim() !== '' ? selectedArea : '------'}</br>
-            
-
-        </div>
-
-        <!-- Static Message -->
-        <div class="static-text">
-         This is to inform you that below customer has default in payment and has not shown up to pay
-money even after several reminders. We are going to repossess the vehicle
-        </div>
-
-        <!-- Table for Dynamic Vehicle Details -->
-        <table>
-
-
-        <tr>
-            <th>Agency Name</th>
-            <td><strong>:</strong></td>
-       <td>${SelectedAgency && SelectedAgency.trim() !== '' ? SelectedAgency : '----------'}</td>
-          </tr>
-        
-          <tr>
-            <th>Loan  No</th>
-            <td><strong>:</strong></td>
-       <td>${loanNo && loanNo.trim() !== '' ? loanNo : '----------'}</td>
-          </tr>
-            </tr>
-            <th>Customer Name</th>
-            <td><strong>:</strong></td>
-            <td>${customerName && customerName.trim() !== '' ? customerName : '----------'}</td>
-          </tr>
-           <tr>
-            <th>Vehicle Registration No</th>
-            <td><strong>:</strong></td>
-            <td>${rcNo && rcNo.trim() !== '' ? rcNo : '----------'}</td>
-          </tr>
-          <tr>
-            <th>Product Model</th>
-            <td><strong>:</strong></td>
-            <td>${product && product.trim() !== '' ? product : '----------'}</td>
-        
-            </tr>
-          <tr>
-            <th>Engine No</th>
-            <td><strong>:</strong></td>
-            <td>${engineNo && engineNo.trim() !== '' ? engineNo : '----------'}</td>
-          </tr>
-          <tr>
-            <tr>
-            <th>Chassis No</th>
-            <td><strong>:</strong></td>
-            <td>${chasisNo && chasisNo.trim() !== '' ? chasisNo : '----------'}</td>
-          </tr>
-           
-        <!-- Date and Time Row -->
-    <tr>
-      <th>Date</th>
-      <td><strong>:</strong></td>
-      <td>${date && date.trim() !== '' ? date : '----------'}</td>
-    </tr>
-    <tr>
-      <th>Time</th>
-      <td><strong>:</strong></td>
-      <td>${time && time.trim() !== '' ? time : '----------'}</td>
-    </tr>
-
-        </table>
-
-        <!-- Static Footer Text with 3 Paragraphs -->
-        <div class="static-text">
-         
-          <p>Please do not take any complains of vehicle being stolen from the customer.</p>
-        </div>
-
-        <!-- Finance and Agency Details (Displayed on left and right side) -->
-        <div class="static-name">
-      
-        
-   <p>${financeName && financeName.trim() !== '' ? financeName : '----------'}</p>
-    
-      
-      </div>
-      </body>
-    </html>
-  `;
-
-    // <p>${vehicleDetails.vehicle_finance_name || '----------'
-    //     }</p>
-
-    try {
-      // Generate PDF from HTML content
-      const options = {
-        html: htmlContent,
-        fileName: 'IntimationDetails',
-        directory: RNFS.CachesDirectoryPath, // Save in app's temporary directory
-      };
-
-      const file = await RNHTMLtoPDF.convert(options);
-      console.log('PDF file created:', file.filePath);
-
-      // Define the destination path directly to the Downloads folder (Android)
-      const destinationPath =
-        Platform.OS === 'android'
-          ? `${RNFS.DownloadDirectoryPath}/PRE_PDF(${rcNo}).pdf` // Pre download
-          : `${RNFS.DocumentDirectoryPath}/Pre_PDF(${rcNo}).pdf`; // iOS uses Document directory
-
-      // Move the file to the Downloads folder (Android)
-      await RNFS.moveFile(file.filePath, destinationPath);
-      console.log('PDF saved to:', destinationPath);
-
-      navigation.navigate('PDFViewerScreen', { pdfUrl: destinationPath });
-
-      // Optionally, trigger the system to scan the file (Android)
-      if (Platform.OS === 'android') {
-        await RNFS.scanFile(destinationPath); // Makes the file visible in file explorer
-      }
-      // // 📂 Open PDF after download
-      // await FileViewer.open(destinationPath);
-      // console.log('PDF opened successfully');
-
-      // Alert.alert('PDF Downloaded', 'Your PDF has been saved and opened.');
-
-    } catch (error) {
-      console.error('Error generating, saving, or opening PDF:', error);
-
-    } finally {
-      setPreMailLoading(false);
-    }
-  };
 
   //     const PreDownloadPDF = async () => {
   //         AddIntimation(true);
@@ -888,7 +664,7 @@ money even after several reminders. We are going to repossess the vehicle
 
     if (!id) {
       // If no ID is returned, show a message and stop further execution
-      ToastAndroid.show("Intimation submission failed. Please try again.", ToastAndroid.SHORT);
+      console.log("Intimation submission failed. Please try again.");
       if (type === 'pre') setPreLoading(false);
       if (type === 'post') setPostLoading(false);
       return;
@@ -934,222 +710,6 @@ money even after several reminders. We are going to repossess the vehicle
     }
   };
 
-
-  const PostDownloadPDF = async () => {
-
-    // Validate before proceeding
-    if (!validateForm()) {
-
-      return;
-    }
-
-    AddIntimation(true);
-    setPostPdfLoading(true);
-
-    const htmlContent = `
-      <html>
-        <head>
-          <style>
-            body {
-              font-family: 'Inter-Regular';
-              font-size: 14px;
-              color: black;
-              padding: 20px;
-              background-color: white;
-            }
-            table {
-       width: 75%;
-              border-collapse: collapse;
-              margin-top: 20px;
-            }
-            th, td {
-              padding: 10px;
-              text-align: left;
-           
-            }
-            th {
-              font-weight: bold;
-            }
-            .header-title {
-              text-align: center;
-              font-size: 14px;
-              font-weight: bold;
-              margin-bottom: 15px;
-            }
-              .header-text{
-                  text-decoration: underline;
-                  }
-            .static-text {
-              font-size: 14px;
-              margin-Top: 10px;
-              margin-bottom: 10px;
-              text-align: justify;
-            }
-              .static-Top {
-
- 
-  
-  font-size: 14px;
- 
-}
-
-            .details-row {
-              display: flex;
-              justify-content: space-between;
-              margin-top: 15px;
-            }
-            .details-row div {
-              width: 40%; /* Both left and right columns take up nearly half the space */
-            }
-            .static-name {
-  width: 40%;
-  display: flex;
-  flex-direction: row;
-  justify-content: space-between;
-  font-size: 14px;
-  margin-bottom: 10px;
-}
-
-
-          </style>
-        </head>
-        <body>
-          <!-- Header -->
-          <div class="header-title"><h3 class="header-text" style="text-align:center">Post Intimation of Repossession to Police Station</h3></div>
-          <!-- Static Message -->
-          <div class="static-Top">
-
-            To</br>
-            Police Inspector,</br>
-                 ${AreaAddress && AreaAddress.trim() !== '' ? AreaAddress : '------'}</br>
-            ${selectedArea && selectedArea.trim() !== '' ? selectedArea : '------'}</br>
-              
-
-          </div>
-
-          <!-- Static Message -->
-          <div class="static-text">
-            This is to inform you that below customer has default in payment and has not shown up to pay money
-even after several reminders. We had repossessed the vehicle.
-          </div>
-
-          <!-- Table for Dynamic Vehicle Details -->
-          <table>
-
-            <tr>
-            <th>Agency Name</th>
-            <td><strong>:</strong></td>
-            <td>${SelectedAgency && SelectedAgency.trim() !== '' ? SelectedAgency : '----------'}</td>
-          </tr>
-          
-            <tr>
-              <th>Loan  No</th>
-              <td><strong>:</strong></td>
-              <td>${loanNo && loanNo.trim() !== '' ? loanNo : '----------'}</td>
-            </tr>
-              </tr>
-              <th>Customer Name</th>
-              <td><strong>:</strong></td>
-              <td>${customerName && customerName.trim() !== '' ? customerName : '----------'}</td>
-            </tr>
-             <tr>
-              <th>Vehicle Registration No</th>
-              <td><strong>:</strong></td>
-              <td>${rcNo && rcNo.trim() !== '' ? rcNo : '----------'}</td>
-            </tr>
-            <tr>
-              <th>Product Model</th>
-              <td><strong>:</strong></td>
-              <td>${product && product.trim() !== '' ? product : '----------'}</td>
-          
-              </tr>
-            <tr>
-              <th>Engine No</th>
-              <td><strong>:</strong></td>
-              <td>${engineNo && engineNo.trim() !== '' ? engineNo : '----------'}</td>
-            </tr>
-            <tr>
-              <tr>
-              <th>Chassis No</th>
-              <td><strong>:</strong></td>
-              <td>${chasisNo && chasisNo.trim() !== '' ? chasisNo : '----------'}</td>
-            </tr>
-             
-          <!-- Date and Time Row -->
-      <tr>
-        <th>Date</th>
-        <td><strong>:</strong></td>
-        <td>${date && date.trim() !== '' ? date : '----------'}</td>
-      </tr>
-      <tr>
-        <th>Time</th>
-        <td><strong>:</strong></td>
-        <td>${time && time.trim() !== '' ? time : '----------'}</td>
-      </tr>
-
-          </table>
-
-          <!-- Static Footer Text with 3 Paragraphs -->
-          <div class="static-text">
-           
-            <p>Please do not take any complains of vehicle being stolen from the customer.</p>
-          </div>
-
-          <!-- Finance and Agency Details (Displayed on left and right side) -->
-          <div class="static-name">
-        
-      
-    <p>${financeName && financeName.trim() !== '' ? financeName : '----------'}</p>
-      
-        
-        </div>
-        </body>
-      </html>
-    `;
-
-
-    try {
-      const options = {
-        html: htmlContent,
-        fileName: 'IntimationDetails',
-        directory: RNFS.CachesDirectoryPath,
-      };
-
-      const file = await RNHTMLtoPDF.convert(options);
-      console.log('PDF file created:', file.filePath);
-
-      const destinationPath =
-        Platform.OS === 'android'
-          ? `${RNFS.DownloadDirectoryPath}/POST_pdf(${rcNo}).pdf`
-          : `${RNFS.DocumentDirectoryPath}/Post_pdf(${rcNo}).pdf`;
-
-      await RNFS.moveFile(file.filePath, destinationPath);
-      console.log('PDF saved to:', destinationPath);
-
-      navigation.navigate('PDFViewerScreen', { pdfUrl: destinationPath });
-
-      if (Platform.OS === 'android') {
-        await RNFS.scanFile(destinationPath);
-      }
-
-      // // Open PDF using FileViewer
-      // await FileViewer.open(destinationPath)
-      //   .then(() => {
-      //     console.log('PDF opened successfully');
-      //   })
-      //   .catch(error => {
-      //     console.error('Error opening PDF:', error);
-
-      //   });
-
-      // Alert.alert('PDF Downloaded', 'Your PDF has been saved to your device in the Downloads folder.');
-    } catch (error) {
-      console.error('Error generating or saving PDF:', error);
-
-    } finally {
-      setPostMailLoading(false);
-    }
-  };
 
 
   //     const PostDownloadPDF = async () => {
@@ -1358,235 +918,185 @@ even after several reminders. We had repossessed the vehicle.
     AddIntimation();
     setPreMailLoading(true);
 
+
     const htmlContent = `
-          <html>
-      <head>
-        <style>
-          body {
-            font-family: 'Inter-Regular', sans-serif;
-            font-size: 14px;
-            color: black;
-            padding: 20px;
-            background-color: white;
-          }
-          .mail-header {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            margin-bottom: 15px;
-          }
-          .mail-header img {
-            width: 30px;
-            height: 30px;
-            margin-right: 8px;
-          }
-          .mail-header .gmail-text {
-            font-size: 14px;
-            font-weight: bold;
-          }
-          .agency-info {
-            display: flex;
-            justify-content: flex-end;
-            margin-bottom: 15px;
-            font-size: 14px;
-            color: #333;
-          }
-             .agency-info2 {
-            display: flex;
-             justify-content: space-between;
-            margin-bottom: 15px;
-            font-size: 14px;
-            color: #333;
-          }
-            .agency-info3 {
-            display: flex;
-             justify-content: flex-start;
-            margin-bottom: 15px;
-            font-size: 14px;
-            color: #333;
-          }
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <style>
+    body {
+      font-family: Times New Roman, serif;
+      font-size: 14px;
+      color: #000;
+      padding: 30px;
+      background-color: #fff;
+    }
 
-          .separator {
-            border-top: 1px solid #000;
-            margin: 10px 0;
-          }
-          .header-title {
-        display: flex;           /* Enables flex layout */
-        justify-content: flex-start; /* Aligns content to the left */
-        align-items: center;     /* Vertically centers content */
-        font-size: 16px;
-        font-weight: bold;
-        margin: 15px 0;
-      }
+    .top-note {
+      text-align: center;
+      font-size: 16px;
+      margin-bottom: 15px;
+    }
 
-          .static-text {
-            font-size: 14px;
-            margin: 10px 0;
-            text-align: justify;
-          }
-          .info-label {
-            font-weight: bold;
-          }
-      .info-item {
-        margin-bottom: 10px;     /* Increased spacing */
-        padding: 8px;            /* Adds padding inside */
-        line-height: 1.5;        /* Improves readability */
-        display: flex;           
-        justify-content: space-around;  /* Equal spacing around items */
-        align-items: center;     /* Vertically centers content */
-      }
+    .row {
+      display: flex;
+      justify-content: space-between;
+      margin-bottom: 15px;
+    }
 
-        table {
-                    width: 80%;
-                    border-collapse: collapse;
-                    margin-top: 20px;
-                  }
-                  th, td {
-                    padding: 10px;
-                    text-align: left;
+    .left, .right {
+      width: 48%;
+      line-height: 1.6;
+    }
 
-                  }
-                  th {
-                    font-weight: bold;
-                  }
-                  .header-title {
-                    text-align: center;
-                    font-size: 14px;
-                    font-weight: bold;
-                    justify-content: flex-start;
+    .subject {
+  margin: 50px 0 10px 0; /* top 50px, right 0, bottom 10px, left 0 */
+ 
+}
 
-                  }
+    .content {
+      line-height: 1.8;
+      margin-bottom: 15px;
+      text-align: justify;
+    }
 
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 15px;
+    }
 
-        .footer-details {
-        margin-top: 20px;
-        font-size: 14px;
-        font-weight: bold;
-        width: 70%;               /* Removed quotes */
-        display: flex;            /* Added flex display */
-        justify-content: space-between; /* Aligns items with space between */
-      }
+    td {
+      padding: 6px 0;
+      vertical-align: top;
+    }
 
-                 .static-Top {
+    td.label {
+      width: 35%;
+      font-weight: bold;
+    }
+
+    td.colon {
+      width: 5%;
+    }
+
+    .footer-note {
+      margin-top: 20px;
+      font-weight: bold;
+    }
+
+    .signature {
+      display: flex;
+      justify-content: space-between;
+      margin-top: 40px;
+      font-weight: bold;
+    }
+  </style>
+</head>
+
+<body>
+
+ 
+  
+  <div style="text-align: left; margin-bottom: 10px; font-size: 14px;">
+  Booking Date :- ${date || '----------'}
+</div>
+
+  
+
+  <div class="row">
+    <div class="left">
+     
+      <strong>To</strong><br/>
+      PSO SIR,<br/>
+      POLICE INSPECTOR,<br/>
+   
+    </div>
+
+    <div class="right">
+      <strong>From</strong><br/>
+      ${SelectedAgency || '----------'},<br/>
+     105A – 105B 1ST FLOOR, SATKAR BUILDING, UNAPANI ROAD, DELHI GATE, SURAT 395003
+    </div>
+  </div>
+
+  <div class="subject">
+  <span style="font-weight: bold;">Subject :</span> PRE INTIMATION of Repossession of Vehicle Agreement No 
+  <span style="font-weight: bold;">${loanNo || '----------'}</span>
+</div>
 
 
 
-        font-size: 14px;
+  <div class="content">
+    This is to inform you that the below customer has defaulted in payment and has not shown up to pay money even after several reminders. We are going to repossess the vehicle.
+  </div>
 
-      }
-        </style>
-      </head>
-      <body>
-        <!-- Mail Header -->
-        <div class="mail-header">
-          <div style="display: flex; align-items: center;">
-            <img src="https://upload.wikimedia.org/wikipedia/commons/4/4e/Gmail_Icon.png" alt="Gmail Icon">
-            <span class="gmail-text">Gmail</span>
-          </div>
-          <div class="agency-info">
-            <span><strong>${SelectedAgency || '----------'}</strong> &lt;${AgencyEmail || '----------'}&gt;</span>
-          </div>
-        </div>
+  <table>
+    <tr>
+      <td class="label">Loan No</td>
+      <td class="colon">:</td>
+      <td>${loanNo || '----------'}</td>
+    </tr>
+    <tr>
+      <td class="label">Customer Name</td>
+      <td class="colon">:</td>
+      <td>${customerName || '----------'}</td>
+    </tr>
+    <tr>
+      <td class="label">Reg No</td>
+      <td class="colon">:</td>
+      <td>${rcNo || '----------'}</td>
+    </tr>
+    <tr>
+      <td class="label">Asset Model</td>
+      <td class="colon">:</td>
+      <td>${product || '----------'}</td>
+    </tr>
+    <tr>
+      <td class="label">Chassis No</td>
+      <td class="colon">:</td>
+      <td>${chasisNo || '----------'}</td>
+    </tr>
+    <tr>
+      <td class="label">Engine No</td>
+      <td class="colon">:</td>
+      <td>${engineNo || '----------'}</td>
+    </tr>
+     <tr>
+      <td class="label">Reppossession Address</td>
+      <td class="colon">:</td>
+      <td>${ReppoAddress || '----------'}</td>
+    </tr>
+    <tr>
+      <td class="label">Date</td>
+      <td class="colon">:</td>
+      <td>${date || '----------'}</td>
+    </tr>
+    <tr>
+      <td class="label">Time</td>
+      <td class="colon">:</td>
+      <td>${time || '----------'}</td>
+    </tr>
+  </table>
 
-        <div class="separator"></div>
+  <div class="footer-note">
+    Please do not take any complaints of vehicle being stolen from the customer.
+  </div>
 
-        <!-- Header -->
-        <div class="header-title">PRE POLICE REPO INTIMATION OF VEHICLE ${rcNo || '----------'} </div>
+  <div class="signature">
+    <div>
+      ${financeName || '----------'}
+    </div>
+    <div>
+      Behalf of ${SelectedAgency || '----------'}
+    </div>
+  </div>
 
-        <div class="separator"></div>
+</body>
+</html>
+`;
 
-          <div class="agency-info2">
-        <span><strong>${SelectedAgency || '----------'}</strong> &lt;${AgencyEmail || '----------'}&gt;</span>
-        <span>${AgencyEmail || '----------'}</span>
-      </div>
-
-        <div class="agency-info3">
-        <span><strong>To </strong></span>
-        <span style="padding: 0 8px;">:</span> <!-- Extra padding for space -->
-        <span>${AreaEmail || '----------'}</span>
-      </div>
-
-
-            <div class="static-Top">
-
-                  To</br>
-                  Police Inspector,</br>
-                   ${AreaAddress || '------'}</br>
-                    ${selectedArea || '------'}</br>
-
-
-                </div>
-
-        <!-- Static Message -->
-        <div class="static-text">
-          This is to inform you that the below customer has defaulted in payment and has not shown up to pay even after several reminders. We are going to repossess the vehicle.
-        </div>
-
-        <!-- Table for Dynamic Vehicle Details -->
-                <table>
-
-                  <tr>
-                    <th>Loan Agreement No</th>
-                      <td><strong>:</strong></td>
-                    <td>${loanNo || '----------'
-      }</td>
-                  </tr>
-                    </tr>
-                    <th>Customer Name</th>
-                      <td><strong>:</strong></td>
-                    <td>${customerName || '----------'}</td>
-                  </tr>
-                   <tr>
-                    <th>Vehicle Registration No</th>
-                      <td><strong>:</strong></td>
-                    <td>${rcNo || '----------'}</td>
-                  </tr>
-                  <tr>
-                    <th>Product Model</th>
-                      <td><strong>:</strong></td>
-                    <td>${product || '----------'}</td>
-
-                    </tr>
-                  <tr>
-                    <th>Engine No</th>
-                      <td><strong>:</strong></td>
-                    <td>${engineNo || '----------'}</td>
-                  </tr>
-                  <tr>
-                    <tr>
-                    <th>Chassis No</th>
-                      <td><strong>:</strong></td>
-                    <td>${chasisNo || '----------'}</td>
-                  </tr>
-
-                <!-- Date and Time Row -->
-            <tr>
-              <th>Date</th>
-                <td><strong>:</strong></td>
-              <td>${date || '----------'}</td>
-            </tr>
-            <tr>
-              <th>Time</th>
-                <td><strong>:</strong></td>
-              <td>${time || '----------'}</td>
-            </tr>
-
-                </table>
-
-        <!-- Footer Text -->
-        <div class="static-text">
-          Please do not take any complaints of the vehicle being stolen from the customer.
-        </div>
-
-        <!-- Footer Details -->
-        <div class="footer-details">
-          <p>${financeName || '----------'}</p>
-          <p>${SelectedAgency || '----------'}</p>
-        </div>
-      </body>
-      </html>
-
-          `;
 
 
 
@@ -1636,178 +1146,182 @@ even after several reminders. We had repossessed the vehicle.
     setPostMailLoading(true);
 
     const htmlContent = `
-        <html>
-          <head>
-            <style>
-              body {
-                font-family: 'Inter-Regular', sans-serif;
-                font-size: 14px;
-                color: black;
-                padding: 20px;
-                background-color: white;
-              }
-              .mail-header {
-                display: flex;
-                justify-content: space-between;
-                align-items: center;
-                margin-bottom: 15px;
-              }
-              .mail-header img {
-                width: 30px;
-                height: 30px;
-                margin-right: 8px;
-              }
-              .mail-header .gmail-text {
-                font-size: 14px;
-                font-weight: bold;
-              }
-              .agency-info {
-                display: flex;
-                justify-content: flex-end;
-                margin-bottom: 15px;
-                font-size: 14px;
-                color: #333;
-              }
-              .agency-info2 {
-                display: flex;
-                justify-content: space-between;
-                margin-bottom: 15px;
-                font-size: 14px;
-                color: #333;
-              }
-              .agency-info3 {
-                display: flex;
-                justify-content: flex-start;
-                margin-bottom: 15px;
-                font-size: 14px;
-                color: #333;
-              }
-              .separator {
-                border-top: 1px solid #000;
-                margin: 10px 0;
-              }
-              .header-title {
-                display: flex;
-                justify-content: flex-start;
-                align-items: center;
-                font-size: 16px;
-                font-weight: bold;
-                margin: 15px 0;
-              }
-              .static-text {
-                font-size: 14px;
-                margin: 10px 0;
-                text-align: justify;
-              }
-              .info-label {
-                font-weight: bold;
-              }
-              .info-item {
-                margin-bottom: 10px;
-                padding: 8px;
-                line-height: 1.5;
-                display: flex;
-                justify-content: space-around;
-                align-items: center;
-              }
-              table {
-                width: 80%;
-                border-collapse: collapse;
-                margin-top: 20px;
-              }
-              th, td {
-                padding: 10px;
-                text-align: left;
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <style>
+    body {
+      font-family: Times New Roman, serif;
+      font-size: 14px;
+      color: #000;
+      padding: 30px;
+      background-color: #fff;
+    }
 
-              }
-              th {
-                font-weight: bold;
-              }
-              .footer-details {
-                margin-top: 20px;
-                font-size: 14px;
-                font-weight: bold;
-               width: 70%;  
-                justify-content: space-between;
-              }
-              .static-Top {
-                font-size: 14px;
-              }
-            </style>
-          </head>
-          <body>
-            <!-- Mail Header -->
-            <div class="mail-header">
-              <div style="display: flex; align-items: center;">
-                <img src="https://upload.wikimedia.org/wikipedia/commons/4/4e/Gmail_Icon.png" alt="Gmail Icon">
-                <span class="gmail-text">Gmail</span>
-              </div>
-              <div class="agency-info">
-                <span><strong>${SelectedAgency || '----------'}</strong> &lt;${AgencyEmail || '----------'}&gt;</span>
-              </div>
-            </div>
+    .top-note {
+      text-align: center;
+      font-size: 16px;
+      margin-bottom: 15px;
+    }
 
-            <div class="separator"></div>
+    .row {
+      display: flex;
+      justify-content: space-between;
+      margin-bottom: 15px;
+    }
 
-            <!-- Header Title -->
-          <div class="header-title">POST POLICE REPO INTIMATION OF VEHICLE ${rcNo || '----------'} </div>
+    .left, .right {
+      width: 48%;
+      line-height: 1.6;
+    }
 
-            <div class="separator"></div>
+    .subject {
+  margin: 50px 0 10px 0; /* top 50px, right 0, bottom 10px, left 0 */
+ 
+}
 
-            <!-- Agency Info -->
-            <div class="agency-info2">
-              <span><strong>${SelectedAgency || '----------'}</strong> &lt;${AgencyEmail || '----------'}&gt;</span>
-              <span>${AgencyEmail || '----------'}</span>
-            </div>
+    .content {
+      line-height: 1.8;
+      margin-bottom: 15px;
+      text-align: justify;
+    }
 
-            <!-- Recipient Info -->
-            <div class="agency-info3">
-              <span><strong>To </strong></span>
-              <span style="padding: 0 8px;">:</span>
-              <span>${AreaEmail || '----------'}</span>
-            </div>
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 15px;
+    }
 
-            <div class="static-Top">
-              To</br>
-              Police Inspector,</br>
-              ${AreaAddress || '------'}</br>
-              ${selectedArea || '------'}</br>
-            </div>
+    td {
+      padding: 6px 0;
+      vertical-align: top;
+    }
 
-            <!-- Static Message -->
-            <div class="static-text">
-              This is to inform you that below customer has defaulted in payment and has not shown up to pay even after several reminders. We had repossessed the vehicle.
-            </div>
+    td.label {
+      width: 35%;
+      font-weight: bold;
+    }
 
-            <!-- Vehicle Details Table -->
-            <table>
-              <tr>
-              <th>Loan Agreement No</th>
-               <td><strong>:</strong></td>
-              <td>${loanNo || '----------'}</td>
-              </tr>
-              <tr><th>Customer Name</th>  <td><strong>:</strong></td><td>${customerName || '----------'}</td></tr>
-              <tr><th>Vehicle Registration No</th>  <td><strong>:</strong></td><td>${rcNo || '----------'}</td></tr>
-              <tr><th>Product Model</th>  <td><strong>:</strong></td><td>${product || '----------'}</td></tr>
-              <tr><th>Engine No</th>  <td><strong>:</strong></td><td>${engineNo || '----------'}</td></tr>
-              <tr><th>Chassis No</th>  <td><strong>:</strong></td><td>${chasisNo || '----------'}</td></tr>
-              <tr><th>Date</th>  <td><strong>:</strong></td><td>${date || '----------'}</td></tr>
-              <tr><th>Time</th>  <td><strong>:</strong></td><td>${time || '----------'}</td></tr>
-            </table>
+    td.colon {
+      width: 5%;
+    }
 
-            <!-- Footer Text -->
-            <div class="static-text">
-              <p>Please do not take any complaints of the vehicle being stolen from the customer.</p>
-            </div>
+    .footer-note {
+      margin-top: 20px;
+      font-weight: bold;
+    }
 
-            <!-- Footer Details -->
-            <div class="footer-details">
-              <p>${financeName || '----------'}</p>
-              <p>${SelectedAgency || '----------'}</p>
-            </div>
-          </body>
-        </html>
-      `;
+    .signature {
+      display: flex;
+      justify-content: space-between;
+      margin-top: 40px;
+      font-weight: bold;
+    }
+  </style>
+</head>
+
+<body>
+
+ 
+  
+  <div style="text-align: left; margin-bottom: 10px; font-size: 14px;">
+  Booking Date :- ${date || '----------'}
+</div>
+
+  
+
+  <div class="row">
+    <div class="left">
+     
+      <strong>To</strong><br/>
+      PSO SIR,<br/>
+      POLICE INSPECTOR,<br/>
+   
+    </div>
+
+    <div class="right">
+      <strong>From</strong><br/>
+      ${SelectedAgency || '----------'},<br/>
+     105A – 105B 1ST FLOOR, SATKAR BUILDING, UNAPANI ROAD, DELHI GATE, SURAT 395003
+    </div>
+  </div>
+
+  <div class="subject">
+  <span style="font-weight: bold;">Subject :</span> POST INTIMATION of Repossession of Vehicle Agreement No 
+  <span style="font-weight: bold;">${loanNo || '----------'}</span>
+</div>
+
+
+
+  <div class="content">
+    This is to inform you that the below customer has defaulted in payment and has not shown up to pay money even after several reminders. We are going to repossess the vehicle.
+  </div>
+
+  <table>
+    <tr>
+      <td class="label">Loan No</td>
+      <td class="colon">:</td>
+      <td>${loanNo || '----------'}</td>
+    </tr>
+    <tr>
+      <td class="label">Customer Name</td>
+      <td class="colon">:</td>
+      <td>${customerName || '----------'}</td>
+    </tr>
+    <tr>
+      <td class="label">Reg No</td>
+      <td class="colon">:</td>
+      <td>${rcNo || '----------'}</td>
+    </tr>
+    <tr>
+      <td class="label">Asset Model</td>
+      <td class="colon">:</td>
+      <td>${product || '----------'}</td>
+    </tr>
+    <tr>
+      <td class="label">Chassis No</td>
+      <td class="colon">:</td>
+      <td>${chasisNo || '----------'}</td>
+    </tr>
+    <tr>
+      <td class="label">Engine No</td>
+      <td class="colon">:</td>
+      <td>${engineNo || '----------'}</td>
+    </tr>
+     <tr>
+      <td class="label">Reppossession Address</td>
+      <td class="colon">:</td>
+      <td>${ReppoAddress || '----------'}</td>
+    </tr>
+    <tr>
+      <td class="label">Date</td>
+      <td class="colon">:</td>
+      <td>${date || '----------'}</td>
+    </tr>
+    <tr>
+      <td class="label">Time</td>
+      <td class="colon">:</td>
+      <td>${time || '----------'}</td>
+    </tr>
+  </table>
+
+  <div class="footer-note">
+    Please do not take any complaints of vehicle being stolen from the customer.
+  </div>
+
+  <div class="signature">
+    <div>
+      ${financeName || '----------'}
+    </div>
+    <div>
+      Behalf of ${SelectedAgency || '----------'}
+    </div>
+  </div>
+
+</body>
+</html>
+`;
 
     try {
       const options = {
@@ -1967,7 +1481,7 @@ even after several reminders. We had repossessed the vehicle.
                 </View> */}
       </View>
       <ScrollView
-        contentContainerStyle={{ flexGrow: 1, paddingBottom: keyboardVisible ? 340 : 80 }}
+        contentContainerStyle={{ flexGrow: 1, paddingBottom: keyboardVisible ? 400 : 80 }}
         keyboardShouldPersistTaps="handled">
         <View style={{ padding: 20 }}>
 
@@ -2005,6 +1519,7 @@ even after several reminders. We had repossessed the vehicle.
                 ) : null}
               </View>
             </View>
+
 
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', borderBottomWidth: 1, padding: 8, alignItems: 'center' }}>
               <Text style={{ width: '30%', fontSize: 12, fontFamily: 'Inter-Bold', color: 'black', textTransform: 'uppercase' }}>RC No <Text style={{ color: 'red', fontFamily: 'Inter-Bold', }}>*</Text></Text>
@@ -2066,7 +1581,7 @@ even after several reminders. We had repossessed the vehicle.
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', borderBottomWidth: 1, padding: 8, alignItems: 'center' }}>
               <Text style={{ width: '30%', fontSize: 12, fontFamily: 'Inter-Bold', color: 'black', textTransform: 'uppercase' }}>Chasis No</Text>
               <TextInput
-                style={{ width: '70%', borderWidth: 1, borderColor: 'black', borderRadius: 8, padding: 6, fontSize: 12, fontFamily: 'Inter-Regular', color: '#555' }}
+                style={{ width: '70%', borderWidth: 1, borderColor: 'black', borderRadius: 8, padding: 6, fontSize: 12, fontFamily: 'Inter-Regular', color: '#555', color: '#555' }}
                 value={chasisNo}
                 onChangeText={setChasisNo}
                 placeholder="Enter Chasis No"
@@ -2080,7 +1595,6 @@ even after several reminders. We had repossessed the vehicle.
                 value={financeName}
                 onChangeText={setfinanceName}
                 placeholder="Enter Finance Name"
-
                 placeholderTextColor='#ccc'
               />
             </View>
@@ -2252,114 +1766,157 @@ even after several reminders. We had repossessed the vehicle.
             </View>
           )}
 
+          {selectedType !== 'Select Type' && (
+            <View style={{ marginTop: 10 }}>
+              <Text
+                style={{
+                  fontSize: 14,
+                  fontWeight: 'bold',
+                  marginBottom: 5,
+                  fontFamily: 'Inter-Medium',
+                  color: 'black',
+                }}
+              >
+                Repossession Address
+              </Text>
+
+              <View
+                style={{
+                  width: '100%',
+                  marginBottom: 15,
+                  borderRadius: 8,
+                  borderWidth: 1,
+                  borderColor: '#ddd',
+                  paddingHorizontal: 10,
+                  backgroundColor: 'white',
+                }}
+              >
+                <TextInput
+                  style={{
+                    fontSize: 16,
+                    fontFamily: 'Inter-Regular',
+                    color: 'black',
+                    minHeight: 50, // starting height
+                    maxHeight: 150, // optional max height
+                    textAlignVertical: 'top', // important for Android to start at top
+                  }}
+                  multiline
+                  placeholder="Enter Agent Address"
+                  placeholderTextColor="grey"
+                  value={ReppoAddress}
+                  onChangeText={setReppoAddress}
+                />
+              </View>
+            </View>
+          )}
+
           {/* Staff Type */}
           {/* {selectedType !== 'Cancel' && selectedType !== 'Select Type' && (
-                        <View style={{}}>
-                            <Text
-                                style={{
-                                    fontSize: 14,
-                                    marginBottom: 5,
-                                    fontFamily: 'Inter-Medium',
-                                    color: 'black',
-                                    marginTop: 10
-                                }}>
-                                Select Agency
-                            </Text>
+            <View style={{}}>
+              <Text
+                style={{
+                  fontSize: 14,
+                  marginBottom: 5,
+                  fontFamily: 'Inter-Medium',
+                  color: 'black',
+                  marginTop: 10
+                }}>
+                Select Agency
+              </Text>
 
-                        
+          
 
-                            <View style={{}}>
-                                <View style={{ position: 'relative' }}>
-                                    <TouchableOpacity
-                                        style={{
-                                            backgroundColor: 'white',
-                                            padding: 12,
-                                            borderRadius: 8,
-                                            flexDirection: 'row',
-                                            alignItems: 'center',
-                                            justifyContent: 'space-between',
-                                            borderColor: '#ddd',
-                                            borderWidth: 1,
-                                            marginBottom: 3
-                                        }}
-                                        onPress={AgencyDropdown}>
-                                        <Text
-                                            style={{
-                                                fontSize: 16,
-                                                fontFamily: 'Inter-Regular',
-                                                color: SelectedAgency ? 'black' : 'black',
-                                            }}>
-                                            {SelectedAgency}
-                                        </Text>
+          <View style={{}}>
+            <View style={{ position: 'relative' }}>
+              <TouchableOpacity
+                style={{
+                  backgroundColor: 'white',
+                  padding: 12,
+                  borderRadius: 8,
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  borderColor: '#ddd',
+                  borderWidth: 1,
+                  marginBottom: 3
+                }}
+                onPress={AgencyDropdown}>
+                <Text
+                  style={{
+                    fontSize: 16,
+                    fontFamily: 'Inter-Regular',
+                    color: SelectedAgency ? 'black' : 'black',
+                  }}>
+                  {SelectedAgency}
+                </Text>
 
-                                        <Ionicons
-                                            name={isAgencyVisible ? 'chevron-up' : 'chevron-down'}
-                                            size={20}
-                                            color="black"
-                                        />
-                                    </TouchableOpacity>
-
-
-
-                                
-                                    {isAgencyVisible && (
-                                        <View
-                                            style={{
-                                                position: 'absolute',
-                                                top: '100%',
-                                                left: 0,
-                                                right: 0,
-                                                backgroundColor: 'white',
-                                                borderRadius: 8,
-                                                borderColor: '#ddd',
-                                                borderWidth: 1,
-                                                zIndex: 1,
-                                            }}>
-                                            <FlatList
-                                                data={AgencyData}
-                                                keyboardShouldPersistTaps="handled"
-                                                renderItem={({ item }) => (
-                                                    <TouchableOpacity
-                                                        style={{
-                                                            padding: 12,
-                                                            borderBottomColor: '#ddd',
-                                                            borderBottomWidth: 1,
-                                                        }}
-                                                        onPress={() => handleAgency(item)}>
-                                                        <Text
-                                                            style={{
-                                                                fontSize: 16,
-                                                                fontFamily: 'Inter-Regular',
-                                                                color: 'black',
-                                                            }}>
-                                                            {item.label}
-                                                        </Text>
-                                                    </TouchableOpacity>
-                                                )}
-                                                keyExtractor={item => item.value}
-                                            />
-                                        </View>
-                                    )}
-                                </View>
+                <Ionicons
+                  name={isAgencyVisible ? 'chevron-up' : 'chevron-down'}
+                  size={20}
+                  color="black"
+                />
+              </TouchableOpacity>
 
 
-                            </View>
-                            {AgencyError ? (
-                                <Text
-                                    style={{
-                                        color: 'red',
-                                        fontSize: 14,
-                                        marginBottom: 5,
-                                        marginLeft: 10,
-                                        fontFamily: 'Inter-Regular',
-                                    }}>
-                                    {AgencyError}
-                                </Text>
-                            ) : null}
 
-                        </View>
+              {isAgencyVisible && (
+                <View
+                  style={{
+                    position: 'absolute',
+                    top: '100%',
+                    left: 0,
+                    right: 0,
+                    backgroundColor: 'white',
+                    borderRadius: 8,
+                    borderColor: '#ddd',
+                    borderWidth: 1,
+                    zIndex: 1,
+                  }}>
+                  <FlatList
+                    data={AgencyData}
+                    keyboardShouldPersistTaps="handled"
+                    renderItem={({ item }) => (
+                      <TouchableOpacity
+                        style={{
+                          padding: 12,
+                          borderBottomColor: '#ddd',
+                          borderBottomWidth: 1,
+                        }}
+                        onPress={() => handleAgency(item)}>
+                        <Text
+                          style={{
+                            fontSize: 16,
+                            fontFamily: 'Inter-Regular',
+                            color: 'black',
+                          }}>
+                          {item.label}
+                        </Text>
+                      </TouchableOpacity>
+                    )}
+                    keyExtractor={item => item.value}
+                  />
+                </View>
+              )}
+            </View>
 
-                    )} */}
+
+          </View>
+          {AgencyError ? (
+            <Text
+              style={{
+                color: 'red',
+                fontSize: 14,
+                marginBottom: 5,
+                marginLeft: 10,
+                fontFamily: 'Inter-Regular',
+              }}>
+              {AgencyError}
+            </Text>
+          ) : null}
+
+        </View>
+
+          )} */}
 
           {/* Search Text button */}
           {selectedType !== 'Cancel' && selectedType !== 'Select Type' && ( // Only render this if 'isCancelled' is false
@@ -2433,89 +1990,52 @@ even after several reminders. We had repossessed the vehicle.
                     borderColor: '#ddd',
                     borderWidth: 1,
                     zIndex: 1,
-                    marginTop: 10,
+                    marginTop: 2,
                   }}>
-
-
-
                   {/* Search Input for filtering dropdown */}
-                  <View style={{ position: 'relative', margin: 5 }}>
-                    <TextInput
-                      style={{
-                        height: 40,
-                        borderColor: '#ddd',
-                        borderWidth: 1,
-                        borderRadius: 8,
-                        paddingLeft: 10,
-                        paddingRight: 30, // space for cross icon
-                        color: 'black',
-                        fontFamily: 'Inter-Regular'
-                      }}
-                      placeholder="Search Area"
-                      placeholderTextColor='#888'
-                      value={searchQuery}
-                      onChangeText={handleSearch}
-                    />
-
-                    {searchQuery.length > 0 && (
-                      <TouchableOpacity
-                        onPress={() => {
-                          setSearchQuery('');
-                          setFilteredAreaList(areaList); // reset filtered list
-                        }}
-                        style={{
-                          position: 'absolute',
-                          right: 10,
-                          top: 10,
-                        }}>
-                        <FontAwesome name="times-circle" size={18} color="#999" />
-                      </TouchableOpacity>
-                    )}
-                  </View>
+                  <TextInput
+                    style={{
+                      height: 40,
+                      borderColor: '#ddd',
+                      borderWidth: 1,
+                      borderRadius: 8,
+                      paddingLeft: 10,
+                    }}
+                    placeholder="Search Area"
+                    value={searchQuery}
+                    onChangeText={handleSearch}
+                  />
 
                   {/* Scrollable dropdown list */}
                   <ScrollView nestedScrollEnabled={true} style={{ maxHeight: 150 }} keyboardShouldPersistTaps='handled'  >
-                    {filteredAreaList.length > 0 ? (
-                      filteredAreaList.map((item) => (
-                        <TouchableOpacity
-                          key={item.manage_email_id}
+                    {filteredAreaList.map((item) => (
+                      <TouchableOpacity
+                        key={item.manage_email_id}
+                        style={{
+                          padding: 12,
+                          borderBottomColor: '#ddd',
+                          borderBottomWidth: 1,
+                        }}
+                        onPress={() => handleSelectArea(item)}
+                      >
+                        <Text
                           style={{
-                            padding: 12,
-                            borderBottomColor: '#ddd',
-                            borderBottomWidth: 1,
+                            fontSize: 16,
+                            fontFamily: 'Inter-Regular',
+                            color: 'black',
                           }}
-                          onPress={() => handleSelectArea(item)}
                         >
-                          <Text
-                            style={{
-                              fontSize: 16,
-                              fontFamily: 'Inter-Regular',
-                              color: 'black',
-                            }}
-                          >
-                            {item.manage_area_name}
-                          </Text>
-                        </TouchableOpacity>
-                      ))
-                    ) : (
-                      <View style={{ height: 150, justifyContent: 'center', alignItems: 'center' }}>
-                        <Image source={Map} style={{ width: 50, height: 50 }} />
-                        <Text style={{ fontFamily: 'Inter-Regular', color: 'red', marginTop: 10 }}>
-                          No Area Found
+                          {item.manage_area_name}
                         </Text>
-                      </View>
-                    )}
+                      </TouchableOpacity>
+                    ))}
                   </ScrollView>
-
-
 
                 </View>
               )}
 
             </View>
           )}
-
-
           {selectedType !== 'Cancel' && selectedType !== 'Select Type' && (
             <View style={{ marginBottom: 20 }}>
               {/* Label Section */}
@@ -2709,99 +2229,100 @@ even after several reminders. We had repossessed the vehicle.
               </View>
             )} */}
 
-            {/* {selectedType !== 'Cancel' && selectedType !== 'Select Type' && (
-                            <View style={{ flexDirection: 'row', justifyContent: 'space-between', flexWrap: 'wrap' }}>
-
-                                <TouchableOpacity
-                                    onPress={() => {
-                                        PrePostEmailSendApi('pre');
-                                    }}
-                                    style={{
-                                        backgroundColor: 'white',
-                                        paddingVertical: 12,
-                                        paddingHorizontal: 20,
-                                        borderColor: colors.Brown,
-                                        borderWidth: 1,
-                                        borderRadius: 8,
-                                        alignItems: 'center',
-                                        justifyContent: 'center',
-                                        marginTop: 20,
-                                        width: '48%', // Adjust width so both buttons fit
-                                        marginRight: 10, // Space between buttons
-                                        flexDirection: 'row',
-                                        gap: 10
-                                    }}
-                                    disabled={selectedType === 'Cancel' || preLoading}  // Disable if loading
-                                >
-                                    {preLoading ? (
-                                        <ActivityIndicator size="small" color={colors.Brown} />  // Show spinner while loading
-                                    ) : (
-                                        <>
-                                            <AntDesign name='mail' color='black' size={20} />
-                                            <Text
-                                                style={{
-                                                    color: 'black',
-                                                    fontSize: 12,
-                                                    fontWeight: 'bold',
-                                                    fontFamily: 'Inter-Bold',
-                                                    textTransform: 'uppercase'
-                                                }}
-                                            >
-                                                Pre Pdf Mail
-                                            </Text>
-                                        </>
-                                    )}
-                                </TouchableOpacity>
-
-                       
-                                <TouchableOpacity
-                                    onPress={() => {
-                                        PrePostEmailSendApi('post');
-                                    }}
-                                    style={{
-                                        backgroundColor: 'white',
-                                        paddingVertical: 12,
-                                        paddingHorizontal: 20,
-                                        borderColor: colors.Brown,
-                                        borderWidth: 1,
-                                        borderRadius: 8,
-                                        alignItems: 'center',
-                                        justifyContent: 'center',
-                                        marginTop: 20,
-                                        width: '48%', // Adjust width so both buttons fit
-                                        flexDirection: 'row',
-                                        gap: 10
-                                    }}
-                                    disabled={selectedType === 'Cancel' || postLoading}  // Disable if loading
-                                >
-                                    {postLoading ? (
-                                        <ActivityIndicator size="small" color={colors.Brown} />  // Show spinner while loading
-                                    ) : (
-                                        <>
-                                            <AntDesign name='mail' color='black' size={20} />
-                                            <Text
-                                                style={{
-                                                    color: 'black',
-                                                    fontSize: 12,
-                                                    fontWeight: 'bold',
-                                                    fontFamily: 'Inter-Bold',
-                                                    textTransform: 'uppercase'
-                                                }}
-                                            >
-                                                Post Pdf Mail
-                                            </Text>
-                                        </>
-                                    )}
-                                </TouchableOpacity>
-
-                            </View>
-                        )} */}
-
             {selectedType !== 'Cancel' && selectedType !== 'Select Type' && (
-              // {showAfterMailButtons && (
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', flexWrap: 'wrap' }}>
+
+                {/* Pre Download PDF Button */}
+                <TouchableOpacity
+                  onPress={() => {
+                    PrePostEmailSendApi('pre');
+                  }}
+                  style={{
+                    backgroundColor: 'white',
+                    paddingVertical: 12,
+                    paddingHorizontal: 20,
+                    borderColor: colors.Brown,
+                    borderWidth: 1,
+                    borderRadius: 8,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    marginTop: 20,
+                    width: '48%', // Adjust width so both buttons fit
+                    marginRight: 10, // Space between buttons
+                    flexDirection: 'row',
+                    gap: 10
+                  }}
+                  disabled={selectedType === 'Cancel' || preLoading}  // Disable if loading
+                >
+                  {preLoading ? (
+                    <ActivityIndicator size="small" color={colors.Brown} />  // Show spinner while loading
+                  ) : (
+                    <>
+                      <AntDesign name='mail' color='black' size={20} />
+                      <Text
+                        style={{
+                          color: 'black',
+                          fontSize: 12,
+                          fontWeight: 'bold',
+                          fontFamily: 'Inter-Bold',
+                          textTransform: 'uppercase'
+                        }}
+                      >
+                        Pre Pdf Mail
+                      </Text>
+                    </>
+                  )}
+                </TouchableOpacity>
+
+                {/* Post Download PDF Button */}
+                <TouchableOpacity
+                  onPress={() => {
+                    PrePostEmailSendApi('post');
+                  }}
+                  style={{
+                    backgroundColor: 'white',
+                    paddingVertical: 12,
+                    paddingHorizontal: 20,
+                    borderColor: colors.Brown,
+                    borderWidth: 1,
+                    borderRadius: 8,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    marginTop: 20,
+                    width: '48%', // Adjust width so both buttons fit
+                    flexDirection: 'row',
+                    gap: 10
+                  }}
+                  disabled={selectedType === 'Cancel' || postLoading}  // Disable if loading
+                >
+                  {postLoading ? (
+                    <ActivityIndicator size="small" color={colors.Brown} />  // Show spinner while loading
+                  ) : (
+                    <>
+                      <AntDesign name='mail' color='black' size={20} />
+                      <Text
+                        style={{
+                          color: 'black',
+                          fontSize: 12,
+                          fontWeight: 'bold',
+                          fontFamily: 'Inter-Bold',
+                          textTransform: 'uppercase'
+                        }}
+                      >
+                        Post Pdf Mail
+                      </Text>
+                    </>
+                  )}
+                </TouchableOpacity>
+
+              </View>
+            )}
+
+            {/* {selectedType !== 'Cancel' && selectedType !== 'Select Type' &&  ( */}
+            {showAfterMailButtons && (
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', flexWrap: 'wrap' }}>
                 <TouchableOpacity
-                  onPress={PreDownloadPDF}
+                  onPress={PrePdfAfterMail}
                   style={{
                     backgroundColor: 'white',
                     paddingVertical: 12,
@@ -2839,7 +2360,7 @@ even after several reminders. We had repossessed the vehicle.
 
 
                 <TouchableOpacity
-                  onPress={PostDownloadPDF}
+                  onPress={PostPdfAfterMail}
                   style={{
                     backgroundColor: 'white',
                     paddingVertical: 12,
@@ -2879,8 +2400,8 @@ even after several reminders. We had repossessed the vehicle.
           </View>
 
         </View>
-      </ScrollView>
-    </View>
+      </ScrollView >
+    </View >
   );
 };
 

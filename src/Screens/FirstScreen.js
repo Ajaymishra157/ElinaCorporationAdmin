@@ -1,4 +1,4 @@
-import { ActivityIndicator, BackHandler, FlatList, Image, Keyboard, Modal, PermissionsAndroid, Platform, StyleSheet, Text, TextInput, ToastAndroid, TouchableOpacity, View } from 'react-native'
+import { ActivityIndicator, Alert, BackHandler, FlatList, Image, Keyboard, Modal, PermissionsAndroid, Platform, StyleSheet, Text, TextInput, ToastAndroid, TouchableOpacity, View } from 'react-native'
 import React, { useCallback, useEffect, useRef, useState } from 'react'
 import colors from '../CommonFiles/Colors';
 import MaterialIcons from 'react-native-vector-icons/MaterialIcons';
@@ -14,6 +14,16 @@ import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import WelcomeShimmer from '../Component/WelcomeShimmer';
 import DigitSizedShimmer from '../Component/DigitSizedShimmer';
 import RNExitApp from 'react-native-exit-app';
+import CustomSlider from '../CommonFiles/CustomSlider';
+import { Dropdown } from 'react-native-element-dropdown';
+import RNFS from 'react-native-fs';
+import { unzip } from 'react-native-zip-archive';
+import SQLite from 'react-native-sqlite-storage';
+import KeepAwake from 'react-native-keep-awake';
+import * as Progress from 'react-native-progress';
+import FastImage from 'react-native-fast-image';
+import { openDB } from '../utils/db';
+
 
 // import Geolocation from 'react-native-geolocation-service';
 
@@ -22,7 +32,9 @@ const FirstScreen = () => {
     const Edit = require('../assets/images/edit.png');
     const logout = require('../assets/images/logout.png');
     const accountstatus = require('../assets/images/accountstatus.png');
+    const flatListRef = useRef(null);
     const remain = require('../assets/images/remain.png');
+    const setting = require('../assets/images/setting.png');
 
     const [days, setDays] = useState('');
     const [VisibleType, setVisibleType] = useState('Reg No');
@@ -33,6 +45,7 @@ const FirstScreen = () => {
     const [SearchVehicle, setSearchVehicle] = useState([]);
     console.log("isme hai vehcile ka pura data", SearchVehicle);
     const navigation = useNavigation();
+    const [menuVisible, setMenuVisible] = useState(false);
 
     const [selectedOption, setSelectedOption] = useState('List'); // for modal selection
 
@@ -63,6 +76,11 @@ const FirstScreen = () => {
     const inputRef = useRef(null);
     const [wasInputFocused, setWasInputFocused] = useState(false);
 
+    // new sync state
+    const [loadingDone, setLoadingDone] = useState(true);
+    const [isDeleting, setIsDeleting] = useState(false);
+    const [isStoringData, setIsStoringData] = useState(false); // Track storing data state
+
     // Remember if the input was focused before navigating away
     const handleBlur = () => {
         setWasInputFocused(true);
@@ -86,6 +104,309 @@ const FirstScreen = () => {
     );
 
 
+
+    const INTERNAL_DB_PATH = `${RNFS.DocumentDirectoryPath}/VehicleDB.db`;
+    const INTERNAL_EXTRACT_PATH = `${RNFS.DocumentDirectoryPath}/dbfile`;
+
+    // 🔒 Force close DB before deleting file
+    const closeExistingDB = async () => {
+        try {
+            const db = await SQLite.openDatabase({ name: INTERNAL_DB_PATH, location: 'default', readOnly: true });
+            await db.close();
+            console.log("🔒 Database closed successfully");
+        } catch (e) {
+            console.log("⚠️ Database was not open or already closed:", e.message);
+        }
+    };
+
+    const FetchDynamicUrlApi = async () => {
+        try {
+            const storedAgencyId = await AsyncStorage.getItem('rent_agency_id');
+            console.log("store rent agency id ye hai ", storedAgencyId);
+
+            const response = await fetch(
+                'https://admin.easyreppo.in/sqlite_file/url.php',
+                {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        rent_agency_id: storedAgencyId,
+                    }),
+                }
+            );
+
+            const result = await response.json();
+
+            if (result.code === 200 && result.zip_path) {
+                SetDynamicUrl(result.zip_path); // ✅ URL set
+                return result.zip_path;         // ✅ return also
+            } else {
+                console.log('Error', result.message || 'Failed to get zip url');
+                return null;
+            }
+        } catch (error) {
+            console.log('URL API error:', error.message);
+            return null;
+        }
+    };
+
+
+    const cleanOldDataBeforeDownload = async () => {
+        const zipPath = `${RNFS.DocumentDirectoryPath}/full_vehicle_detail.zip`;
+        const extractPath = INTERNAL_EXTRACT_PATH;
+        const deviceDBPath = INTERNAL_DB_PATH;
+
+        console.log("🧹 Cleaning old data before download...");
+
+        // 1️⃣ Remove cached count
+        await AsyncStorage.removeItem("totalVehicleCount");
+
+        // 2️⃣ Close & delete DB
+        try {
+            const db = await SQLite.openDatabase({ name: deviceDBPath, location: 'default' });
+            await db.close();
+            console.log("🔒 DB closed");
+        } catch (e) { }
+
+        if (await RNFS.exists(deviceDBPath)) {
+            await RNFS.unlink(deviceDBPath);
+            console.log("🗑️ Old DB deleted");
+        }
+
+        // 3️⃣ Delete extracted folder
+        if (await RNFS.exists(extractPath)) {
+            await RNFS.unlink(extractPath);
+            console.log("🗑️ Old extracted folder deleted");
+        }
+
+        // 4️⃣ Delete ZIP
+        if (await RNFS.exists(zipPath)) {
+            await RNFS.unlink(zipPath);
+            console.log("🗑️ Old ZIP deleted");
+        }
+    };
+
+
+    const syncDataFromFile = async () => {
+        KeepAwake.activate();
+        try {
+            setLoadingDone(false);
+            setProgressPercent(0);
+
+            // 🔥🔥🔥 THIS IS IMPORTANT 🔥🔥🔥
+            await cleanOldDataBeforeDownload();
+
+            // 🔥 Step 1: Get ZIP URL from API
+            const apiZipUrl = await FetchDynamicUrlApi();
+            if (!apiZipUrl) throw new Error('Zip URL not found');
+
+            const zipUrl = `${apiZipUrl}?v=${Date.now()}`;
+            const zipPath = `${RNFS.DocumentDirectoryPath}/full_vehicle_detail.zip`;
+            const extractPath = INTERNAL_EXTRACT_PATH;
+            const deviceDBPath = INTERNAL_DB_PATH;
+
+            // ===== Delete old ZIP =====
+            console.log("Checking if old zip exists at:", zipPath);
+            if (await RNFS.exists(zipPath)) {
+                await RNFS.unlink(zipPath);
+                console.log("🗑️ Old zip file deleted");
+            }
+
+            // ===== Delete extracted folder =====
+            console.log("Checking if extracted folder exists:", extractPath);
+            if (await RNFS.exists(extractPath)) {
+                try {
+                    await RNFS.unlink(extractPath);
+                    console.log("🗑️ Old extracted folder deleted");
+                } catch (err) {
+                    console.log("⚠️ Failed to delete extracted folder:", err.message);
+                }
+            }
+
+            // ===== Delete old DB (THIS WAS FAILING EARLIER) =====
+            console.log("Checking if old DB exists at:", deviceDBPath);
+            if (await RNFS.exists(deviceDBPath)) {
+                console.log("🔒 Closing DB before deletion...");
+                await closeExistingDB();
+
+                // Wait for OS to release file lock
+                await new Promise(r => setTimeout(r, 500));
+
+                await RNFS.unlink(deviceDBPath);
+                console.log("🗑️ Old VehicleDB.db deleted from internal storage");
+            }
+
+            await AsyncStorage.removeItem("totalVehicleCount");
+
+            // ===== Create extract folder again =====
+            if (!(await RNFS.exists(extractPath))) {
+                await RNFS.mkdir(extractPath);
+                console.log("✅ Created extract folder:", extractPath);
+            }
+
+            // ===== Download ZIP =====
+            console.log("📥 Downloading from:", zipUrl);
+
+            // ✅ Download with progress tracking
+            const download = RNFS.downloadFile({
+                fromUrl: zipUrl,
+                toFile: zipPath,
+                progressDivider: 1, // triggers every 1% progress
+                begin: (res) => {
+                    console.log("🚀 Download started...");
+                    // setSyncPhase("downloading");
+                    setProgressPercent(0);
+                },
+                progress: (res) => {
+                    const percent = Math.floor((res.bytesWritten / res.contentLength) * 100);
+                    setProgressPercent(percent);
+                },
+            });
+
+            const res = await download.promise;
+            if (res.statusCode != 200) throw new Error(`Download failed (${res.statusCode})`);
+            console.log("✅ ZIP downloaded:", zipPath);
+
+            const zipStat = await RNFS.stat(zipPath);
+            console.log("📦 ZIP file size (bytes):", zipStat.size);
+            console.log("📦 ZIP file size (MB):", (zipStat.size / (1024 * 1024)).toFixed(2), "MB");
+
+            setIsStoringData(true);
+            // Unzip SQLite file
+            await unzip(zipPath, extractPath);
+            console.log("✅ Unzipped to:", extractPath);
+
+            // Delete old DB if exists in internal storage
+            if (await RNFS.exists(deviceDBPath)) {
+                await RNFS.unlink(deviceDBPath);
+                console.log("🧹 Old DB deleted from internal storage");
+            }
+
+            // Move the SQLite file to internal storage
+            const files = await RNFS.readDir(extractPath);
+            const sqliteFile = files.find(f => f.name.endsWith('.sqlite'));
+
+            if (!sqliteFile) {
+                throw new Error("No .sqlite file found in extracted folder");
+            }
+
+            console.log("📄 Extracted SQLite file size (bytes):", sqliteFile.size);
+            console.log("📄 Extracted SQLite file size (MB):", (sqliteFile.size / (1024 * 1024)).toFixed(2), "MB");
+
+
+            const extractedDBPath = sqliteFile.path;
+            await RNFS.moveFile(extractedDBPath, deviceDBPath);
+            console.log("✅ DB moved to internal storage:", deviceDBPath);
+
+            // await AsyncStorage.removeItem("totalVehicleCount");
+
+            // Open DB using Promise style from internal storage
+            const db = await SQLite.openDatabase({ name: deviceDBPath, location: 'default' });
+            console.log("✅ Database opened successfully from internal storage");
+
+            console.log("⚡ Creating indexes…");
+            await db.executeSql("CREATE INDEX IF NOT EXISTS idx_reg_state ON full_vehicle_detail(reg_last, state_code,vehicle_finance_name, data_type);");
+            await db.executeSql("CREATE INDEX IF NOT EXISTS idx_chassis_state ON full_vehicle_detail(chassis_last, state_code,vehicle_finance_name, data_type);");
+            await db.executeSql("CREATE INDEX IF NOT EXISTS idx_engine_state ON full_vehicle_detail(eng_last, state_code,vehicle_finance_name, data_type);");
+            await db.executeSql("CREATE INDEX IF NOT EXISTS idx_finance_name ON full_vehicle_detail(vehicle_finance_name);");
+
+            await db.executeSql("PRAGMA analysis_limit=4000;");
+            await db.executeSql("PRAGMA optimize;");
+            console.log("⚡ Indexes created");
+
+            // Check table exists
+            await countVehiclesInDB();
+
+            // Optional: scan file on Android to make it visible
+            if (Platform.OS == 'android') {
+                await RNFS.scanFile(deviceDBPath);
+            }
+
+            // ✅ Done
+            // setSyncPhase("completed");
+            setProgressPercent(100);
+            await Updatesyncstatus();
+        } catch (error) {
+            console.log("❌ Sync failed:", error.message);
+            Alert.alert("Error", "Failed to sync data from file");
+            // setSyncPhase("error");
+        } finally {
+            // setDownloadLoading(false);
+            setLoadingDone(true);
+            setIsStoringData(false)
+            KeepAwake.deactivate();
+        }
+    };
+
+
+    const Updatesyncstatus = async () => {
+        const userId = await AsyncStorage.getItem('staff_id');
+        if (!userId) {
+            console.log("❌ User ID not found");
+            return;
+        }
+
+        try {
+            const response = await fetch(`${ENDPOINTS.update_sync_status}?staff_id=${userId}`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+            });
+
+            const result = await response.json();
+
+            if (result.code == 200) {
+                UserWiseExpiryApi();
+            } else {
+                console.log('❌ Error: Failed ');
+            }
+        } catch (error) {
+            console.log('❌ Error checking for update sync time:', error.message);
+        }
+    };
+
+    // Retry query logic
+    const retryQuery = async (query, retries = 3, delay = 1000) => {
+        try {
+            console.log(`Attempting query: ${query}`);
+            const result = await db.executeSql(query);
+            return result;
+        } catch (error) {
+            if (retries > 0) {
+                console.log(`❌ Query failed, retrying in ${delay / 1000}s... (${retries} retries left)`);
+                await new Promise(resolve => setTimeout(resolve, delay));
+                return retryQuery(query, retries - 1, delay); // Exponential backoff could be considered
+            } else {
+                console.log("❌ Max retries reached for query");
+                throw new Error("Max retries reached for query");
+            }
+        }
+    };
+
+    const countVehiclesInDB = async (force = false) => {
+        try {
+            if (!force) {
+                const cached = await AsyncStorage.getItem("totalVehicleCount");
+                console.log("total vehicle count countvehicleindb ke andar", cached);
+                if (cached) {
+                    setTotalCount(parseInt(cached, 10));
+                    // console.log("📊 Used cached count:", cached);
+                    return;
+                }
+            }
+
+            const db = await openDB();
+            const [res] = await db.executeSql('SELECT COUNT(*) AS count FROM full_vehicle_detail');
+            const total = res.rows.item(0).count;
+
+            await AsyncStorage.setItem("totalVehicleCount", String(total));
+            setTotalCount(total);
+            console.log("📊 Count refreshed:", total);
+        } catch (e) {
+            console.log("❌ countVehiclesInDB error:", e.message);
+        }
+    };
 
 
     useFocusEffect(
@@ -173,10 +494,51 @@ const FirstScreen = () => {
     };
 
 
+    const UserWiseExpiryApi = async () => {
+        const userId = await AsyncStorage.getItem('staff_id');
+        console.log("userwise ka userId", userId);
+        if (!userId) {
+            console.log("❌ User ID not found");
+            return;
+        }
+
+        try {
+            const response = await fetch(`${ENDPOINTS.UserWiseExpiry}?user_id=${userId}`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+            });
+
+            const result = await response.json();
+            console.log("userwise ka result ye hai okay", result);
+            if (result.code == 200 && result.payload) {
+                const syncStatus = result.payload.sync_status;
+                const name = result.payload.name;
+                const status = result.payload.staff_status;
+                const totaldays = result.payload.total_days;
+
+                // setStaff_financelist(result.payload.staff_finance_list);
+                // seteasyreppo_financelist(result.payload.easyreppo_finance_list);
+                setSyncStatus(syncStatus);
+            } else {
+                console.log('❌ Error: Failed to load data');
+
+            }
+        } catch (error) {
+            console.log('❌ Error fetching user wise data asc:', error.message);
+
+        }
+    };
+    useEffect(() => {
+        UserWiseExpiryApi();
+    }, []);
+
 
     useFocusEffect(
         React.useCallback(() => {
             TotalCountApi();
+            countVehiclesInDB();
         }, [])
     );
 
@@ -328,6 +690,111 @@ const FirstScreen = () => {
     //     }
     // };
 
+    const [fontSize, setFontSize] = useState(14);
+    const [tempFontSize, setTempFontSize] = useState(fontSize);
+    const [fontFamily, setFontFamily] = useState('Inter');
+    const [textStyle, setTextStyle] = useState([]);
+    const [tempFontFamily, setTempFontFamily] = useState(fontFamily);
+    const [tempTextStyle, setTempTextStyle] = useState([...textStyle]);
+
+    const STORAGE_KEYS = {
+        FONT_SIZE: 'fontSize',
+        FONT_FAMILY: 'fontFamily',
+        TEXT_STYLE: 'textStyle',
+    };
+
+    const fontFamilies = [
+        { label: 'Inter', value: 'Inter' },
+        { label: 'Poppins', value: 'Poppins' },
+        { label: 'Lato', value: 'Lato' },
+        { label: 'Montserrat', value: 'Montserrat' },
+    ];
+
+    useEffect(() => {
+        loadSavedSettings();
+    }, []);
+
+    const loadSavedSettings = async () => {
+        try {
+            const savedFontSize = await AsyncStorage.getItem(STORAGE_KEYS.FONT_SIZE);
+            const savedFontFamily = await AsyncStorage.getItem(STORAGE_KEYS.FONT_FAMILY);
+            const savedTextStyle = await AsyncStorage.getItem(STORAGE_KEYS.TEXT_STYLE);
+
+            if (savedFontSize) {
+                const size = parseFloat(savedFontSize);
+                setFontSize(size);
+                setTempFontSize(size);
+            }
+            if (savedFontFamily) {
+                setFontFamily(savedFontFamily);
+                setTempFontFamily(savedFontFamily);
+            }
+            if (savedTextStyle) {
+                const styles = JSON.parse(savedTextStyle);
+                setTextStyle(styles);
+                setTempTextStyle(styles);
+            }
+        } catch (error) {
+            console.log('Error loading settings:', error);
+        }
+    };
+
+    const handleSave = async () => {
+        try {
+            // Update actual state
+            setFontSize(tempFontSize);
+            setFontFamily(tempFontFamily);
+            setTextStyle([...tempTextStyle]);
+
+            // Save to AsyncStorage
+            await AsyncStorage.setItem(STORAGE_KEYS.FONT_SIZE, tempFontSize.toString());
+            await AsyncStorage.setItem(STORAGE_KEYS.FONT_FAMILY, tempFontFamily);
+            await AsyncStorage.setItem(STORAGE_KEYS.TEXT_STYLE, JSON.stringify(tempTextStyle));
+
+            setMenuVisible(false);
+        } catch (error) {
+            console.log('Error saving settings:', error);
+        }
+    };
+
+
+    const toggleTextStyle = (styleName) => {
+        if (tempTextStyle.includes(styleName)) {
+            setTempTextStyle(tempTextStyle.filter(s => s !== styleName));
+        } else {
+            setTempTextStyle([...tempTextStyle, styleName]);
+        }
+    };
+
+    const getFontFamily = () => {
+        const isBold = tempTextStyle.includes('Bold');
+        const isItalic = tempTextStyle.includes('Italic');
+
+        if (isBold && isItalic) return `${tempFontFamily}-BoldItalic`;
+        if (isBold) return `${tempFontFamily}-Bold`;
+        if (isItalic) return `${tempFontFamily}-Italic`;
+        return `${tempFontFamily}-Regular`;
+    };
+
+    const getTextDecoration = () => {
+        return tempTextStyle.includes('Underline') ? 'underline' : 'none';
+    };
+
+    const openModal = () => {
+        // Set temporary state to current saved state
+        setTempFontSize(fontSize);
+        setTempFontFamily(fontFamily);
+        setTempTextStyle([...textStyle]);
+        setMenuVisible(true);
+    };
+
+    useEffect(() => {
+        if (menuVisible) {
+
+            setTempFontSize(fontSize);
+        }
+    }, [menuVisible]);
+
     const [ConfrimationModal, setConfrimationModal] = useState(false);
     const handleLogout = async () => {
         setConfrimationModal(true);
@@ -418,13 +885,13 @@ const FirstScreen = () => {
                 </View>
 
                 <View style={{ width: '40%', justifyContent: 'center', alignItems: 'flex-start' }}>
-                    <Text style={{ fontSize: 12, textAlign: 'center', color: 'black', fontFamily: 'Inter-Bold' }}>
+                    <Text style={{ fontSize: scheduleType === "Chassis No" ? 15 : fontSize, fontFamily: getFontFamily(), textDecorationLine: getTextDecoration(), textAlign: 'center', color: 'black', }}>
                         {displayNumber}
                     </Text>
 
                 </View>
                 <View style={{ width: '50%', justifyContent: 'center', alignItems: 'flex-start' }}>
-                    <Text style={{ fontSize: 12, textAlign: 'left', color: 'black', fontFamily: 'Inter-Bold' }}>
+                    <Text style={{ fontSize: scheduleType === "Chassis No" ? 12 : 12, textAlign: 'left', color: 'black', fontFamily: 'Inter-Bold' }}>
                         {item.vehicle_product || '-----'}
                     </Text>
 
@@ -498,65 +965,215 @@ const FirstScreen = () => {
     );
 
 
-    const SearchVehicleApi = async (SearchText) => {
+    // const SearchVehicleApi = async (SearchText) => {
+    //     const storedAgencyId = await AsyncStorage.getItem('rent_agency_id');
 
 
-        const storedAgencyId = await AsyncStorage.getItem('rent_agency_id');
+    //     setSearchLoading(true);
+
+    //     let apiTypeKey = '';
+    //     if (scheduleType === 'Reg No') {
+    //         apiTypeKey = 'Reg No';
+    //     } else if (scheduleType === 'Unreg No') {
+    //         apiTypeKey = 'Chassis No';
+    //     } else if (scheduleType === 'Eng No') {
+    //         apiTypeKey = 'Eng No';
+    //     }
+    //     try {
+    //         const response = await fetch(ENDPOINTS.Search_Vehicle, {
+    //             method: 'POST',
+    //             headers: {
+    //                 'Content-Type': 'application/json',
+    //             },
+    //             body: JSON.stringify({
+    //                 type: apiTypeKey,
+    //                 number: SearchText,
+    //                 rent_agency_id: storedAgencyId
+    //             }),
+    //         });
+
+    //         // Check the status code first
+    //         if (!response.ok) {
+    //             throw new Error(`HTTP error! Status: ${response.status}`);
+    //         }
+
+    //         const result = await response.json();
+    //         console.log("result", result);
+    //         if (result.code == 200) {
+    //             setSearchVehicle(result.payload);
+    //             setIsSearched(true);
+    //             setSearchPerformed(true);
+    //             setTotalCount(result.total_records_count);
+    //             setSearchQuery('');
+
+    //             setText('');
+
+    //         } else {
+    //             setSearchVehicle([]); // Set empty array if the result is not correct
+    //             setSearchPerformed(true);
+    //             console.log('Error: Failed to load data');
+
+    //         }
+    //     } catch (error) {
+    //         console.log('Error fetching data:', error.message);
+    //         setSearchPerformed(true);
+    //     } finally {
+    //         setSearchLoading(false);
+    //     }
+    // };
 
 
+    const handleSearch = async (query) => {
+        if (!isAppAvailable) {
+            ToastAndroid.show(appStatusMessage, ToastAndroid.LONG);
+            setSearchVehicle([]);
+            setSearchPerformed(false);
+            return;
+        }
+
+        if (!query) {
+            setSearchVehicle([]);
+            setSearchLoading(false);
+            return;
+        }
+
+        setSearchQuery('');
         setSearchLoading(true);
 
-        let apiTypeKey = '';
-        if (scheduleType === 'Reg No') {
-            apiTypeKey = 'Reg No';
-        } else if (scheduleType === 'Unreg No') {
-            apiTypeKey = 'Chassis No';
-        } else if (scheduleType === 'Eng No') {
-            apiTypeKey = 'Eng No';
-        }
         try {
-            const response = await fetch(ENDPOINTS.Search_Vehicle, {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                },
-                body: JSON.stringify({
-                    type: apiTypeKey,
-                    number: SearchText,
-                    rent_agency_id: storedAgencyId
-                }),
+            const userType = await AsyncStorage.getItem('user_type');
+            const db = await openDB();
+
+            let sql = "";
+            let params = [];
+
+            // 🔹 Prefix Range Helper
+            const makeRange = (prefix) => {
+                if (!prefix) return ['', ''];
+                const last = prefix.slice(-1);
+                const next = String.fromCharCode(last.charCodeAt(0) + 1);
+                return [prefix, prefix.slice(0, -1) + next];
+            };
+
+            const prefix = query.toUpperCase().trim();
+            const range = makeRange(prefix);
+
+
+            const baseSelect = `SELECT full_vehicle_id, vehicle_registration_no, vehicle_chassis_no, vehicle_engine_no,vehicle_finance_name,vehicle_customer_name  	vehicle_product,vehicle_type, state_code,  reg_last,
+        chassis_last,
+        eng_last FROM full_vehicle_detail` ;
+
+            // 🔹 Search Type
+            if (scheduleType === "Reg No") {
+                sql = `${baseSelect}
+             WHERE reg_last >= ? AND reg_last < ?`;
+                params = range;
+            }
+            else if (scheduleType === "Chassis No") {
+                sql = `${baseSelect}
+             WHERE chassis_last >= ? AND chassis_last < ?`;
+                params = range;
+            }
+            else if (scheduleType === "Engine No") {
+                sql = `${baseSelect}
+             WHERE eng_last >= ? AND eng_last < ?`;
+                params = range;
+            } else {
+                setSearchLoading(false);
+                return;
+            }
+
+            // 🔹 Optional State Filter
+            if (SelectedState && SelectedState !== "All") {
+                sql += " AND state_code = ?";
+                params.push(SelectedState);
+            }
+
+            console.log("📘 FINAL SQL:", sql);
+            console.log("📗 PARAMS:", params);
+
+            const [results] = await db.executeSql(sql, params);
+
+            const uniqueMap = new Map();
+
+            for (let i = 0; i < results.rows.length; i++) {
+                const row = results.rows.item(i);
+
+                let key = "";
+
+                if (scheduleType === "Reg No") key = row.vehicle_registration_no;
+                if (scheduleType === "Chassis No") key = row.vehicle_chassis_no;
+                if (scheduleType === "Engine No") key = row.vehicle_engine_no;
+
+                if (userType === "normal") {
+                    if (!uniqueMap.has(key)) uniqueMap.set(key, row);
+                } else {
+                    uniqueMap.set(`${key}_${row.full_vehicle_id}`, row);
+                }
+            }
+
+            let finalList = Array.from(uniqueMap.values());
+
+            // 🔹 State Priority Sorting + Natural Sort
+            finalList.sort((a, b) => {
+                const priorityOrder = { GJ: 1, MH: 2, MP: 3, RJ: 4 };
+
+                const aPriority = priorityOrder[a.state_code] || 5;
+                const bPriority = priorityOrder[b.state_code] || 5;
+
+                if (aPriority !== bPriority) return aPriority - bPriority;
+
+                let aField = "", bField = "";
+
+                if (scheduleType === "Reg No") {
+                    aField = a.vehicle_registration_no || '';
+                    bField = b.vehicle_registration_no || '';
+                } else if (scheduleType === "Chassis No") {
+                    aField = a.vehicle_chassis_no || '';
+                    bField = b.vehicle_chassis_no || '';
+                } else if (scheduleType === "Engine No") {
+                    aField = a.vehicle_engine_no || '';
+                    bField = b.vehicle_engine_no || '';
+                }
+
+                return naturalSort(aField, bField);
             });
 
-            // Check the status code first
-            if (!response.ok) {
-                throw new Error(`HTTP error! Status: ${response.status}`);
-            }
-
-            const result = await response.json();
-            console.log("result", result);
-            if (result.code == 200) {
-                setSearchVehicle(result.payload);
-                setIsSearched(true);
-                setSearchPerformed(true);
-                setTotalCount(result.total_records_count);
-                setSearchQuery('');
-
-                setText('');
-
-            } else {
-                setSearchVehicle([]); // Set empty array if the result is not correct
-                setSearchPerformed(true);
-                console.log('Error: Failed to load data');
-
-            }
-        } catch (error) {
-            console.log('Error fetching data:', error.message);
+            setSearchVehicle(finalList);
             setSearchPerformed(true);
+
+            if (flatListRef.current) {
+                flatListRef.current.scrollToOffset({ animated: false, offset: 0 });
+            }
+
+        } catch (err) {
+            console.log("❌ SQL Error:", err);
         } finally {
             setSearchLoading(false);
         }
     };
 
+    // ✅ Natural Sort Function 
+    const naturalSort = (a, b) => {
+        const ax = [], bx = [];
+
+        a.replace(/(\d+)|(\D+)/g, function (_, $1, $2) {
+            ax.push([$1 || Infinity, $2 || ""]);
+        });
+
+        b.replace(/(\d+)|(\D+)/g, function (_, $1, $2) {
+            bx.push([$1 || Infinity, $2 || ""]);
+        });
+
+        while (ax.length && bx.length) {
+            const an = ax.shift();
+            const bn = bx.shift();
+            const nn = (an[0] - bn[0]) || an[1].localeCompare(bn[1]);
+            if (nn) return nn;
+        }
+
+        return ax.length - bx.length;
+    };
 
 
     useEffect(() => {
@@ -582,51 +1199,46 @@ const FirstScreen = () => {
                     paddingHorizontal: 20,
                     flexDirection: 'row',
                     alignItems: 'center',
-                    justifyContent: 'center',
-                }}>
+                }}
+            >
 
+                {/* Left Spacer */}
+                <View style={{ width: 32 }} />
 
-                <Text
-                    style={{
-                        color: 'white',
-                        fontSize: 20,
-                        fontWeight: 'bold',
-                        fontFamily: 'Inter-Bold',
-                    }}>
-                    Elina Corporation
-                </Text>
+                {/* Center Title */}
+                <View style={{ flex: 1, alignItems: 'center' }}>
+                    <Text
+                        style={{
+                            color: 'white',
+                            fontSize: 20,
+                            fontWeight: 'bold',
+                            fontFamily: 'Inter-Bold',
+                        }}
+                    >
+                        Elina Corporation
+                    </Text>
+                </View>
 
-                {/* <TouchableOpacity
-                    style={{
-                        width: '15%',
-                        justifyContent: 'center',
-                        alignItems: 'center',
-                        position: 'absolute',
-                        right: 5,
-                        top: 5,
+                {/* Right Icons Container */}
+                <View style={{ flexDirection: 'row', alignItems: 'center' }}>
 
-                        height: 50,
+                    {/* Download Icon */}
+                    <TouchableOpacity
+                        onPress={syncDataFromFile}   // apna function
+                        style={{ marginRight: 12 }}
+                    >
+                        <MaterialIcons name="download" size={22} color="#fff" />
+                    </TouchableOpacity>
 
-                    }}
-                    onPress={handleLogout}>
-                    <Image
-                        source={logout}
-                        style={{ width: 25, height: 25, tintColor: 'white' }}
-                    />
-                </TouchableOpacity> */}
+                    {/* Setting Icon */}
+                    <TouchableOpacity onPress={openModal}>
+                        <Image
+                            source={setting}
+                            style={{ width: 24, height: 24, tintColor: 'white' }}
+                        />
+                    </TouchableOpacity>
 
-
-                {/* <Text style={{ fontSize: 14, color: 'white', fontFamily: 'Inter-Bold' }}>
-          ({totalItems})
-        </Text> */}
-
-
-
-
-                {/* <TouchableOpacity style={{ position: 'absolute', top: 10, right: 8 }} onPress={refreshData}>
-
-          <Image source={remove} style={{ width: 30, height: 30, tintColor: 'white' }} />
-        </TouchableOpacity> */}
+                </View>
 
             </View>
 
@@ -739,9 +1351,9 @@ const FirstScreen = () => {
                                         (scheduleType === 'Reg No' && filtered.length === 4) ||
                                         ((scheduleType === 'Unreg No' || scheduleType === 'Eng No') && filtered.length === 5)
                                     ) {
-                                        // handleSearch(filtered);
+                                        handleSearch(filtered);
 
-                                        SearchVehicleApi(filtered);
+                                        // SearchVehicleApi(filtered);
 
                                         setText(filtered); // store in 'text' state
 
@@ -1486,6 +2098,7 @@ const FirstScreen = () => {
 
                             {isSearched && (
                                 <FlatList
+                                    ref={flatListRef}
                                     data={SearchVehicle}
                                     extraData={SearchVehicle}
                                     keyExtractor={(item) => item.full_vehicle_id.toString()}
@@ -1690,6 +2303,167 @@ const FirstScreen = () => {
                 </TouchableOpacity>
             </Modal>
 
+            {!loadingDone && (
+                <Modal visible transparent animationType="fade">
+                    <View style={{
+                        flex: 1, justifyContent: 'center', alignItems: 'center',
+                        backgroundColor: '#00000070'
+                    }}>
+                        <View style={{
+                            width: 320, height: 200, backgroundColor: 'white',
+                            borderRadius: 20, justifyContent: 'center', alignItems: 'center',
+                            shadowColor: "#000", shadowOffset: { width: 0, height: 10 },
+                            shadowOpacity: 0.25, shadowRadius: 3.5, elevation: 5,
+                            padding: 20,
+                        }}>
+
+                            {(isDeleting || isStoringData) &&
+                                <View style={{ alignItems: 'center' }}>
+                                    <ActivityIndicator color={'#022e29'} size='large' />
+                                </View>
+                            }
+                            {(!isDeleting && !isStoringData) &&
+
+                                <FastImage
+                                    source={require('../assets/animations/loader.gif')} // 👈 update path accordingly
+                                    style={{
+                                        width: 50,
+                                        height: 50,
+                                        marginBottom: 10,
+                                        alignSelf: 'center',
+                                    }}
+                                    resizeMode='contain'
+                                />}
+
+                            <Text style={{
+                                marginTop: 10, fontFamily: 'Inter-Bold', color: 'black',
+                                fontSize: 18, textAlign: 'center',
+                            }}>
+                                {isDeleting ? 'Please wait, we are fetching records from server...' : isStoringData ? 'Storing Data...' : 'Downloading Data...'}
+                            </Text>
+
+                            {isStoringData ? <Text style={{ fontSize: 14, color: '#555', textAlign: 'center', marginTop: 8, fontFamily: 'Inter-Regular', }}>Please wait while storing data</Text> : null}
+
+                            {(!isDeleting && !isStoringData) &&
+                                <>
+                                    <Progress.Bar
+                                        progress={progressPercent / 100} // 0.0 to 1.0
+                                        width={280}
+                                        height={10}
+                                        borderRadius={5}
+                                        color={colors.Brown}
+                                        style={{ marginTop: 15 }}
+                                    />
+
+                                    <Text style={{
+                                        marginTop: 5,
+                                        fontSize: 16,
+                                        fontWeight: 'bold',
+                                        color: '#333'
+                                    }}>
+                                        {progressPercent}% Completed
+                                    </Text>
+                                </>}
+                        </View>
+                    </View>
+                </Modal>
+            )}
+
+
+            {/* Modal Menu */}
+            <Modal visible={menuVisible} transparent animationType="slide" onRequestClose={() => setMenuVisible(false)}>
+                <TouchableOpacity style={styles.overlay} onPress={() => setMenuVisible(false)}>
+                    <TouchableOpacity style={styles.modalBox} activeOpacity={1} onPress={(e) => e.stopPropagation()}>
+                        <Text style={styles.title}>Vehicle Number Settings</Text>
+
+                        {/* Preview */}
+                        <View style={styles.previewBox}>
+                            <Text
+                                style={{
+                                    fontFamily: getFontFamily(),
+                                    fontSize: tempFontSize,
+                                    textDecorationLine: getTextDecoration(),
+                                    color: '#000',
+                                }}
+                            >
+                                MH-12-AB-1234
+                            </Text>
+                        </View>
+
+                        {/* Font Family Dropdown */}
+                        <Text style={styles.sliderLabel}>Font Family</Text>
+                        <Dropdown
+                            style={styles.dropdown}
+                            data={fontFamilies}
+                            labelField="label"
+                            valueField="value"
+                            placeholder="Select Font Family"
+                            autoScroll={false}
+                            value={tempFontFamily}
+                            placeholderStyle={{ color: '#999', fontFamily: 'Inter-Regular', fontSize: 14 }}
+                            selectedTextStyle={{ color: '#000', fontFamily: 'Inter-Regular', fontSize: 14 }}
+                            onChange={(item) => setTempFontFamily(item.value)}
+                            renderItem={(item) => (
+                                <View style={styles.dropdownItem}>
+                                    <Text style={{ color: '#000', fontFamily: 'Inter-Regular', fontSize: 14 }}>{item.label}</Text>
+                                </View>
+                            )}
+                        />
+
+                        {/* Font Size Slider */}
+                        <Text style={styles.sliderLabel}>Font Size: {Math.round(tempFontSize)}</Text>
+                        <CustomSlider
+                            min={10}
+                            max={20}
+                            step={1}
+                            value={tempFontSize}
+                            onValueChange={(val) => setTempFontSize(val)}
+                        />
+
+                        {/* Text Style Buttons */}
+                        <Text style={styles.sliderLabel}>Text Style</Text>
+                        <View style={styles.textStyleContainer}>
+                            {['Bold', 'Italic', 'Underline'].map((styleName) => (
+                                <TouchableOpacity
+                                    key={styleName}
+                                    onPress={() => toggleTextStyle(styleName)}
+                                    style={[
+                                        styles.textStyleButton,
+                                        tempTextStyle.includes(styleName) && styles.textStyleButtonActive
+                                    ]}
+                                >
+                                    <Text style={[
+                                        styles.textStyleButtonText,
+                                        tempTextStyle.includes(styleName) && styles.textStyleButtonTextActive
+                                    ]}>
+                                        {styleName}
+                                    </Text>
+                                </TouchableOpacity>
+                            ))}
+                        </View>
+
+                        {/* Footer Buttons */}
+                        <View style={styles.footer}>
+                            <TouchableOpacity
+                                onPress={() => {
+                                    setTempFontSize(fontSize);
+                                    setTempFontFamily(fontFamily);
+                                    setTempTextStyle([...textStyle]);
+                                    setMenuVisible(false);
+                                }}
+
+                                style={styles.resetBtn}
+                            >
+                                <Text style={styles.resetBtnText}>Cancel</Text>
+                            </TouchableOpacity>
+                            <TouchableOpacity style={styles.saveBtn} onPress={handleSave}>
+                                <Text style={styles.saveBtnText}>Save</Text>
+                            </TouchableOpacity>
+                        </View>
+                    </TouchableOpacity>
+                </TouchableOpacity>
+            </Modal>
+
 
 
 
@@ -1700,4 +2474,120 @@ const FirstScreen = () => {
 
 export default FirstScreen
 
-const styles = StyleSheet.create({})
+const styles = StyleSheet.create({
+    overlay: {
+        flex: 1,
+        backgroundColor: 'rgba(0,0,0,0.5)',
+        justifyContent: 'center',
+        alignItems: 'center',
+        padding: 20,
+    },
+    modalBox: {
+        backgroundColor: 'white',
+        borderRadius: 12,
+        padding: 20,
+        width: '100%',
+        shadowColor: '#000',
+        shadowOffset: { width: 0, height: 2 },
+        shadowOpacity: 0.25,
+        shadowRadius: 3.84,
+        elevation: 5,
+    },
+    title: {
+        fontSize: 18,
+        fontWeight: 'bold',
+        textAlign: 'center',
+        marginBottom: 15,
+        color: colors.light_brown,
+        fontFamily: 'Inter-Bold'
+    },
+    previewBox: {
+        borderWidth: 1,
+        borderColor: '#ddd',
+        padding: 15,
+        marginBottom: 20,
+        alignItems: 'center',
+        borderRadius: 8,
+        backgroundColor: '#f9f9f9',
+    },
+    sliderLabel: {
+        marginTop: 15,
+        marginBottom: 8,
+        color: '#000',
+        fontSize: 16,
+        fontFamily: 'Inter-Medium',
+    },
+    dropdown: {
+        borderWidth: 1,
+        borderColor: '#ddd',
+        borderRadius: 8,
+        paddingHorizontal: 12,
+        paddingVertical: 8,
+        marginBottom: 10,
+    },
+    dropdownItem: {
+        padding: 12,
+        borderBottomWidth: 1,
+        borderBottomColor: '#f0f0f0',
+    },
+    textStyleContainer: {
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        marginVertical: 10,
+    },
+    textStyleButton: {
+        paddingVertical: 8, // Increased padding for better touch area
+        paddingHorizontal: 12,
+        borderWidth: 1,
+        borderColor: '#ddd',
+        borderRadius: 6,
+        backgroundColor: '#fff',
+        flex: 0.3,
+        alignItems: 'center', // Center horizontally
+        justifyContent: 'center', // Center vertically
+        minHeight: 40, // Fixed height for consistency
+    },
+    textStyleButtonActive: {
+        backgroundColor: colors.light_brown,
+        borderColor: colors.light_brown,
+    },
+    textStyleButtonText: {
+        color: '#000',
+        fontFamily: 'Inter-Regular',
+        fontSize: 14,
+        textAlign: 'center', // Center text horizontally
+        includeFontPadding: false, // Remove extra font padding
+        textAlignVertical: 'center', // Center text vertically
+    },
+    textStyleButtonTextActive: {
+        color: '#fff',
+        fontFamily: 'Inter-Bold',
+    },
+    footer: {
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        marginTop: 25,
+    },
+    resetBtn: {
+        paddingVertical: 10,
+        paddingHorizontal: 25,
+        borderRadius: 6,
+        borderWidth: 1,
+        borderColor: '#ccc',
+        backgroundColor: '#f5f5f5',
+    },
+    resetBtnText: {
+        color: '#666',
+        fontFamily: 'Inter-Medium',
+    },
+    saveBtn: {
+        backgroundColor: colors.Brown,
+        paddingVertical: 10,
+        paddingHorizontal: 25,
+        borderRadius: 6,
+    },
+    saveBtnText: {
+        color: '#fff',
+        fontFamily: 'Inter-Medium',
+    },
+});

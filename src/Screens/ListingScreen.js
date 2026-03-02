@@ -1,5 +1,5 @@
-import { ActivityIndicator, Alert, FlatList, Image, Keyboard, Modal, PermissionsAndroid, ScrollView, StyleSheet, Text, TextInput, ToastAndroid, TouchableOpacity, View } from 'react-native'
-import React, { useEffect, useState } from 'react'
+import { ActivityIndicator, Alert, FlatList, Image, Modal, PermissionsAndroid, ScrollView, StyleSheet, Text, TextInput, ToastAndroid, TouchableOpacity, View } from 'react-native'
+import React, { useCallback, useEffect, useRef, useState } from 'react'
 import colors from '../CommonFiles/Colors';
 import Ionicons from 'react-native-vector-icons/Ionicons';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
@@ -22,14 +22,21 @@ const ListingScreen = () => {
   const list = require('../assets/images/List.png');
   const reset = require('../assets/images/refresh.png');
   const Finance = require('../assets/images/budget.png');
-
   const navigation = useNavigation();
 
   const [List, setList] = useState([]);
   const [ListLoading, setListLoading] = useState(false);
 
+  const [errorMessage, setErrorMessage] = useState('');
+
+  const [fromErrorMessage, setFromErrorMessage] = useState('');
+  const [toDateErrorMessage, setToDateErrorMessage] = useState('');
+
+
+
+
   const [selectedHistory, setSelectedHistory] = useState(null);
-  const [keyboardVisible, setKeyboardVisible] = useState(false);
+  console.log("selected history", selectedHistory);
 
   const [modalVisible, setModalVisible] = useState(false);
   const [id, setId] = useState(null);
@@ -42,7 +49,7 @@ const ListingScreen = () => {
 
   const [modalVisible2, setModalVisible2] = useState(false);
   const [fromDate, setFromDate] = useState('');
-  console.log("from date ye hai hhhhh", fromDate);
+
   const [toDate, setToDate] = useState('');
 
   const [resultCount, setResultCount] = useState(0);
@@ -56,12 +63,6 @@ const ListingScreen = () => {
   const [searchQuery, setSearchQuery] = useState('');
   const [isDropdownVisible, setIsDropdownVisible] = useState(false);
   const [selectedType, setSelectedType] = useState(null);
-
-  const [errorMessage, setErrorMessage] = useState('');
-
-
-  const [fromErrorMessage, setFromErrorMessage] = useState('');
-  const [toDateErrorMessage, setToDateErrorMessage] = useState('');
 
 
   const [isFilterActive, setIsFilterActive] = useState(false);
@@ -79,6 +80,9 @@ const ListingScreen = () => {
 
   const [userType, setUsertype] = useState(null);
 
+
+
+
   useFocusEffect(
     React.useCallback(() => {
       let usertype = null;
@@ -93,20 +97,6 @@ const ListingScreen = () => {
       fetchUsertype();
     }, []),
   );
-
-  useEffect(() => {
-    const keyboardDidShowListener = Keyboard.addListener('keyboardDidShow', () => {
-      setKeyboardVisible(true);
-    });
-    const keyboardDidHideListener = Keyboard.addListener('keyboardDidHide', () => {
-      setKeyboardVisible(false);
-    });
-
-    return () => {
-      keyboardDidShowListener.remove();
-      keyboardDidHideListener.remove();
-    };
-  }, []);
 
 
   const [permissions, setPermissions] = useState({});
@@ -219,7 +209,7 @@ const ListingScreen = () => {
       setResultCount(0);
     } finally {
       setListLoading(false);
-      setResultCount(0);
+
     }
   };
 
@@ -335,417 +325,6 @@ const ListingScreen = () => {
     }
   };
 
-  // const PreDownloadPDF = async () => {
-  //   setPrePdfLoading(true);
-
-  //   const htmlContent = `
-  //       <html>
-  //         <head>
-  //           <style>
-  //             body {
-  //               font-family: 'Inter-Regular';
-  //               font-size: 14px;
-  //               color: black;
-  //               padding: 20px;
-  //               background-color: white;
-  //             }
-  //             table {
-  //                        width: 80%;
-  //               border-collapse: collapse;
-  //               margin-top: 20px;
-  //             }
-  //             th, td {
-  //               padding: 10px;
-  //               text-align: left;
-
-  //             }
-  //             th {
-  //               font-weight: bold;
-  //             }
-  //             .header-title {
-  //                 text-align: center;
-  //                 font-size: 14px;
-  //                 font-weight: bold;
-  //                 margin-bottom: 15px;
-
-  //               }
-  //                 .header-text{
-  //                 text-decoration: underline;
-  //                 }
-  //             .static-text {
-  //               font-size: 14px;
-  //               margin-Top: 10px;
-  //               margin-bottom: 10px;
-  //               text-align: justify;
-  //             }
-  //               .static-Top {
-
-
-
-  //   font-size: 14px;
-
-  //   }
-
-  //             .details-row {
-  //               display: flex;
-  //               justify-content: space-between;
-  //               margin-top: 15px;
-  //             }
-  //             .details-row div {
-  //               width: 48%; /* Both left and right columns take up nearly half the space */
-  //             }
-  //             .static-name {
-  //   width: 40%;
-  //   display: flex;
-  //   flex-direction: row;
-  //   justify-content: space-between;
-  //   font-size: 14px;
-  //   margin-bottom: 10px;
-  //   }
-
-
-  //           </style>
-  //         </head>
-  //         <body>
-  //           <!-- Header -->
-  //           <div class="header-title">
-  //            <h3 class="header-text" style="text-align:center">PRE Intimation of Repossession to Police Station</h3></div>
-
-  //            <div class="static-Top">
-
-  //         To</br>
-  //         Police Inspector,</br>
-  //           ${selectedHistory.police_station_address || '------'}</br>
-  //           ${selectedHistory.police_station_area || '------'}</br>
-
-  //           </div>
-
-
-  //       </div>
-
-  //           <!-- Static Message -->
-  //           <div class="static-text">
-  //            This is to inform you that below customer has default in payment and has not shown up to pay
-  //   money even after several reminders. We are going to repossess the vehicle
-  //           </div>
-
-  //           <!-- Table for Dynamic Vehicle Details -->
-  //           <table>
-
-  //             <tr>
-  //               <th>Loan Agreement No</th>
-  //                   <td><strong>:</strong></td>
-  //               <td>${selectedHistory.loan_no || '----------'
-  //     }</td>
-  //             </tr>
-  //               </tr>
-  //               <th>Customer Name</th>
-  //                   <td><strong>:</strong></td>
-  //               <td>${selectedHistory.customer_name || '----------'}</td>
-  //             </tr>
-  //              <tr>
-  //               <th>Vehicle Registration No</th>
-  //                   <td><strong>:</strong></td>
-  //               <td>${selectedHistory.rc_no || '----------'}</td>
-  //             </tr>
-  //             <tr>
-  //               <th>Product Model</th>
-  //                   <td><strong>:</strong></td>
-  //               <td>${selectedHistory.product || '----------'}</td>
-
-  //               </tr>
-  //             <tr>
-  //               <th>Engine No</th>
-  //                   <td><strong>:</strong></td>
-  //               <td>${selectedHistory.engine_no || '----------'}</td>
-  //             </tr>
-  //             <tr>
-  //               <tr>
-  //               <th>Chassis No</th>
-  //                   <td><strong>:</strong></td>
-  //               <td>${selectedHistory.chassis_no || '----------'}</td>
-  //             </tr>
-
-  //           <!-- Date and Time Row -->
-  //       <tr>
-  //         <th>Date</th>
-  //             <td><strong>:</strong></td>
-  //         <td>${selectedHistory.form_date || '----------'}</td>
-  //       </tr>
-  //       <tr>
-  //         <th>Time</th>
-  //             <td><strong>:</strong></td>
-  //         <td>${selectedHistory.form_time || '----------'}</td>
-  //       </tr>
-
-  //           </table>
-
-  //           <!-- Static Footer Text with 3 Paragraphs -->
-  //           <div class="static-text">
-
-  //             <p>Please do not take any complains of vehicle being stolen from the customer.</p>
-  //           </div>
-
-  //           <!-- Finance and Agency Details (Displayed on left and right side) -->
-  //           <div class="static-name">
-
-  //           <p>${selectedHistory.finance_name || '----------'
-  //     }</p>
-  //            <p>${selectedHistory.agency_select || '----------'
-  //     }</p>
-
-
-
-  //         </div>
-  //         </body>
-  //       </html>
-  //     `;
-
-  //   try {
-  //     // Generate PDF from HTML content
-  //     const options = {
-  //       html: htmlContent,
-  //       fileName: 'IntimationDetails',
-  //       directory: RNFS.CachesDirectoryPath, // Save in app's temporary directory
-  //     };
-
-  //     const file = await RNHTMLtoPDF.convert(options);
-  //     console.log('PDF file created:', file.filePath);
-
-  //     // Define the destination path directly to the Downloads folder (Android)
-  //     const destinationPath =
-  //       Platform.OS === 'android'
-  //         ? `${RNFS.DownloadDirectoryPath}/PRE_PDF(${selectedHistory.loan_no}).pdf` // Pre download
-  //         : `${RNFS.DocumentDirectoryPath}/PRE_PDF(${selectedHistory.loan_no}).pdf`; // iOS uses Document directory
-
-  //     // Move the file to the Downloads folder (Android)
-  //     await RNFS.moveFile(file.filePath, destinationPath);
-  //     console.log('PDF saved to:', destinationPath);
-
-  //     // Optionally, trigger the system to scan the file (Android)
-  //     if (Platform.OS === 'android') {
-  //       await RNFS.scanFile(destinationPath); // Makes the file visible in file explorer
-  //     }
-
-  //     // Inform the user that the PDF is saved
-  //     Alert.alert(
-  //       'PDF Downloaded',
-  //       'Your PDF has been saved to your device in the Downloads folder.',
-  //     );
-  //   } catch (error) {
-  //     console.error('Error generating or saving PDF:', error);
-  //     Alert.alert('Error', 'There was an issue generating or saving the PDF.');
-  //   } finally {
-  //     setPrePdfLoading(false);
-  //   }
-  // };
-
-  // const PostDownloadPDF = async () => {
-
-  //   setPostPdfLoading(true);
-  //   const htmlContent = `
-  //         <html>
-  //           <head>
-  //             <style>
-  //               body {
-  //                 font-family: 'Inter-Regular';
-  //                 font-size: 14px;
-  //                 color: black;
-  //                 padding: 20px;
-  //                 background-color: white;
-  //               }
-  //               table {
-  //                 width: 80%;
-  //                 border-collapse: collapse;
-  //                 margin-top: 20px;
-  //               }
-  //               th, td {
-  //                 padding: 10px;
-  //                 text-align: left;
-
-  //               }
-  //               th {
-  //                 font-weight: bold;
-  //               }
-  //               .header-title {
-  //                 text-align: center;
-  //                 font-size: 14px;
-  //                 font-weight: bold;
-  //                 margin-bottom: 15px;
-
-  //               }
-  //                 .header-text{
-  //                 text-decoration: underline;
-  //                 }
-  //               .static-text {
-  //                 font-size: 14px;
-  //                 margin-Top: 10px;
-  //                 margin-bottom: 10px;
-  //                 text-align: justify;
-  //               }
-  //                 .static-Top {
-
-
-
-  //     font-size: 14px;
-
-  //   }
-
-  //               .details-row {
-  //                 display: flex;
-  //                 justify-content: space-between;
-  //                 margin-top: 15px;
-  //               }
-  //               .details-row div {
-  //                 width: 48%; /* Both left and right columns take up nearly half the space */
-  //               }
-  //               .static-name {
-  //     width: 40%;
-  //     display: flex;
-  //     flex-direction: row;
-  //     justify-content: space-between;
-  //     font-size: 14px;
-  //     margin-bottom: 10px;
-  //   }
-
-
-  //             </style>
-  //           </head>
-  //           <body>
-  //             <!-- Header -->
-  //             <div class="header-title">
-  //             <h3 class="header-text" style="text-align:center">Post Intimation of Repossession to Police Station</h3></div>
-  //           <div class="static-Top">
-
-  //         To</br>
-  //         Police Inspector,</br>
-  //          ${selectedHistory.police_station_address || '------'}</br>
-  //           ${selectedHistory.police_station_area || '------'}</br>
-
-  //            </div>
-
-
-  //       </div>
-  //             <!-- Static Message -->
-  //             <div class="static-text">
-  //               This is to inform you that below customer has default in payment and has not shown up to pay money
-  //   even after several reminders. We had repossessed the vehicle.
-  //             </div>
-
-  //             <!-- Table for Dynamic Vehicle Details -->
-  //             <table>
-
-  //               <tr>
-  //                 <th>Loan Agreement No</th>
-  //                             <td><strong>:</strong></td>
-  //                 <td>${selectedHistory.loan_no || '----------'
-  //     }</td>
-  //               </tr>
-  //                 </tr>
-  //                 <th>Customer Name</th>
-  //                 <td><strong>:</strong></td>
-  //                 <td>${selectedHistory.customer_name || '----------'}</td>
-  //               </tr>
-  //                <tr>
-  //                 <th>Vehicle Registration No</th>
-  //                 <td><strong>:</strong></td>
-  //                 <td>${selectedHistory.rc_no || '----------'}</td>
-  //               </tr>
-  //               <tr>
-  //                 <th>Product Model</th>
-  //                 <td><strong>:</strong></td>
-  //                 <td>${selectedHistory.product || '----------'}</td>
-
-  //                 </tr>
-  //               <tr>
-  //                 <th>Engine No</th>
-  //                 <td><strong>:</strong></td>
-  //                 <td>${selectedHistory.engine_no || '----------'}</td>
-  //               </tr>
-  //               <tr>
-  //                 <tr>
-  //                 <th>Chassis No</th>
-  //                 <td><strong>:</strong></td>
-  //                 <td>${selectedHistory.chassis_no || '----------'}</td>
-  //               </tr>
-
-  //             <!-- Date and Time Row -->
-  //        <tr>
-  //         <th>Date</th>
-  //         <td><strong>:</strong></td>
-  //         <td>${selectedHistory.form_date || '----------'}</td>
-  //       </tr>
-  //       <tr>
-  //         <th>Time</th>
-  //         <td><strong>:</strong></td>
-  //         <td>${selectedHistory.form_time || '----------'}</td>
-  //       </tr>
-
-  //             </table>
-
-  //             <!-- Static Footer Text with 3 Paragraphs -->
-  //             <div class="static-text">
-
-  //               <p>Please do not take any complains of vehicle being stolen from the customer.</p>
-  //             </div>
-
-  //             <!-- Finance and Agency Details (Displayed on left and right side) -->
-  //             <div class="static-name">
-
-  //             <p>${selectedHistory.finance_name || '----------'
-  //     }</p>
-  //            <p>${selectedHistory.agency_select || '----------'
-  //     }</p>
-
-
-
-
-  //           </div>
-  //           </body>
-  //         </html>
-  //       `;
-
-  //   try {
-  //     // Generate PDF from HTML content
-  //     const options = {
-  //       html: htmlContent,
-  //       fileName: 'IntimationDetails',
-  //       directory: RNFS.CachesDirectoryPath, // Save in app's temporary directory
-  //     };
-
-  //     const file = await RNHTMLtoPDF.convert(options);
-  //     console.log('PDF file created:', file.filePath);
-
-  //     // Define the destination path directly to the Downloads folder (Android)
-  //     const destinationPath =
-  //       Platform.OS === 'android'
-  //         ? `${RNFS.DownloadDirectoryPath}/POST_PDF(${selectedHistory.loan_no}).pdf` // Post download
-  //         : `${RNFS.DocumentDirectoryPath}/POST_PDF(${selectedHistory.loan_no}).pdf`; // iOS uses Document directory
-
-  //     // Move the file to the Downloads folder (Android)
-  //     await RNFS.moveFile(file.filePath, destinationPath);
-  //     console.log('PDF saved to:', destinationPath);
-
-  //     // Optionally, trigger the system to scan the file (Android)
-  //     if (Platform.OS === 'android') {
-  //       await RNFS.scanFile(destinationPath); // Makes the file visible in file explorer
-  //     }
-
-  //     // Inform the user that the PDF is saved
-  //     Alert.alert(
-  //       'PDF Downloaded',
-  //       'Your PDF has been saved to your device in the Downloads folder.',
-  //     );
-  //   } catch (error) {
-  //     console.error('Error generating or saving PDF:', error);
-  //     Alert.alert('Error', 'There was an issue generating or saving the PDF.');
-  //   } finally {
-  //     setPostPdfLoading(false);
-  //   }
-  // };
-
-
-
   const PreDownloadPDF = async () => {
     setPrePdfLoading(true);
 
@@ -842,16 +421,9 @@ const ListingScreen = () => {
     
             <!-- Table for Dynamic Vehicle Details -->
             <table>
-
-              <tr>
-            <th>Agency Name</th>
-            <td><strong>:</strong></td>
-            <td>${selectedHistory.agency_select || '----------'
-      }</td>
-          </tr>
             
               <tr>
-                <th>Loan No</th>
+                <th>Loan Agreement No</th>
                     <td><strong>:</strong></td>
                 <td>${selectedHistory.loan_no || '----------'
       }</td>
@@ -883,6 +455,12 @@ const ListingScreen = () => {
                     <td><strong>:</strong></td>
                 <td>${selectedHistory.chassis_no || '----------'}</td>
               </tr>
+               <tr>
+                <tr>
+                <th>Repossession Address</th>
+                    <td><strong>:</strong></td>
+                <td>${selectedHistory.repposession_address || '----------'}</td>
+              </tr>
                
             <!-- Date and Time Row -->
         <tr>
@@ -907,8 +485,9 @@ const ListingScreen = () => {
             <!-- Finance and Agency Details (Displayed on left and right side) -->
             <div class="static-name">
           
-      
-             <p>${selectedHistory.finance_name || '----------'
+            <p>${selectedHistory.finance_name || '----------'
+      }</p>
+             <p>${selectedHistory.agency_select || '----------'
       }</p>
       
         
@@ -917,10 +496,6 @@ const ListingScreen = () => {
           </body>
         </html>
       `;
-
-    //       <p>${selectedHistory.finance_name || '----------'
-    // }</p>
-
 
     try {
       // Generate PDF from HTML content
@@ -936,34 +511,30 @@ const ListingScreen = () => {
       // Define the destination path directly to the Downloads folder (Android)
       const destinationPath =
         Platform.OS === 'android'
-          ? `${RNFS.DownloadDirectoryPath}/PRE_PDF(${selectedHistory.rc_no}).pdf` // Pre download
-          : `${RNFS.DocumentDirectoryPath}/PRE_PDF(${selectedHistory.rc_no}).pdf`; // iOS uses Document directory
+          ? `${RNFS.DownloadDirectoryPath}/PRE_PDF(${selectedHistory.loan_no}).pdf` // Pre download
+          : `${RNFS.DocumentDirectoryPath}/PRE_PDF(${selectedHistory.loan_no}).pdf`; // iOS uses Document directory
 
       // Move the file to the Downloads folder (Android)
       await RNFS.moveFile(file.filePath, destinationPath);
       console.log('PDF saved to:', destinationPath);
-
-      navigation.navigate('PDFViewerScreen', { pdfUrl: destinationPath });
 
       // Optionally, trigger the system to scan the file (Android)
       if (Platform.OS === 'android') {
         await RNFS.scanFile(destinationPath); // Makes the file visible in file explorer
       }
 
-      // 📂 Open PDF after download
-      // await FileViewer.open(destinationPath, { showOpenWithDialog: true });
-      // console.log('PDF opened successfully');
-
-      // Alert.alert('PDF Downloaded', 'Your PDF has been saved and opened.');
-
+      // Inform the user that the PDF is saved
+      Alert.alert(
+        'PDF Downloaded',
+        'Your PDF has been saved to your device in the Downloads folder.',
+      );
     } catch (error) {
-      console.error('Error generating, saving, or opening PDF:', error);
-
+      console.error('Error generating or saving PDF:', error);
+      Alert.alert('Error', 'There was an issue generating or saving the PDF.');
     } finally {
-      setPreMailLoading(false);
+      setPrePdfLoading(false);
     }
   };
-
 
   const PostDownloadPDF = async () => {
 
@@ -1059,16 +630,9 @@ const ListingScreen = () => {
     
               <!-- Table for Dynamic Vehicle Details -->
               <table>
-
-                  <tr>
-            <th>Agency Name</th>
-            <td><strong>:</strong></td>
-            <td>${selectedHistory.agency_select || '----------'
-      }</td>
-          </tr>
               
                 <tr>
-                  <th>Loan No</th>
+                  <th>Loan Agreement No</th>
                               <td><strong>:</strong></td>
                   <td>${selectedHistory.loan_no || '----------'
       }</td>
@@ -1124,8 +688,10 @@ const ListingScreen = () => {
               <!-- Finance and Agency Details (Displayed on left and right side) -->
               <div class="static-name">
             
-   
-         <p>${selectedHistory.finance_name || '----------'}</p>
+              <p>${selectedHistory.finance_name || '----------'
+      }</p>
+             <p>${selectedHistory.agency_select || '----------'
+      }</p>
       
        
           
@@ -1136,47 +702,45 @@ const ListingScreen = () => {
         `;
 
     try {
+      // Generate PDF from HTML content
       const options = {
         html: htmlContent,
         fileName: 'IntimationDetails',
-        directory: RNFS.CachesDirectoryPath,
+        directory: RNFS.CachesDirectoryPath, // Save in app's temporary directory
       };
 
       const file = await RNHTMLtoPDF.convert(options);
       console.log('PDF file created:', file.filePath);
 
+      // Define the destination path directly to the Downloads folder (Android)
       const destinationPath =
         Platform.OS === 'android'
-          ? `${RNFS.DownloadDirectoryPath}/POST_PDF(${selectedHistory.rc_no}).pdf`
-          : `${RNFS.DocumentDirectoryPath}/POST_PDF(${selectedHistory.rc_no}).pdf`;
+          ? `${RNFS.DownloadDirectoryPath}/POST_PDF(${selectedHistory.loan_no}).pdf` // Post download
+          : `${RNFS.DocumentDirectoryPath}/POST_PDF(${selectedHistory.loan_no}).pdf`; // iOS uses Document directory
 
+      // Move the file to the Downloads folder (Android)
       await RNFS.moveFile(file.filePath, destinationPath);
       console.log('PDF saved to:', destinationPath);
 
-      navigation.navigate('PDFViewerScreen', { pdfUrl: destinationPath });
-
+      // Optionally, trigger the system to scan the file (Android)
       if (Platform.OS === 'android') {
-        await RNFS.scanFile(destinationPath);
+        await RNFS.scanFile(destinationPath); // Makes the file visible in file explorer
       }
 
-      // // Open PDF using FileViewer
-      // await FileViewer.open(destinationPath)
-      //   .then(() => {
-      //     console.log('PDF opened successfully');
-      //   })
-      //   .catch(error => {
-      //     console.error('Error opening PDF:', error);
-
-      //   });
-
-      // Alert.alert('PDF Downloaded', 'Your PDF has been saved to your device in the Downloads folder.');
+      // Inform the user that the PDF is saved
+      Alert.alert(
+        'PDF Downloaded',
+        'Your PDF has been saved to your device in the Downloads folder.',
+      );
     } catch (error) {
       console.error('Error generating or saving PDF:', error);
-
+      Alert.alert('Error', 'There was an issue generating or saving the PDF.');
     } finally {
-      setPostMailLoading(false);
+      setPostPdfLoading(false);
     }
   };
+
+
 
 
   const PrePdfAfterMail = async () => {
@@ -1187,235 +751,174 @@ const ListingScreen = () => {
 
 
     const htmlContent = `
-        <html>
-    <head>
-      <style>
-        body {
-          font-family: 'Inter-Regular', sans-serif;
-          font-size: 14px;
-          color: black;
-          padding: 20px;
-          background-color: white;
-        }
-        .mail-header {
-          display: flex;
-          justify-content: space-between;
-          align-items: center;
-          margin-bottom: 15px;
-        }
-        .mail-header img {
-          width: 30px;
-          height: 30px;
-          margin-right: 8px;
-        }
-        .mail-header .gmail-text {
-          font-size: 14px;
-          font-weight: bold;
-        }
-        .agency-info {
-          display: flex;
-          justify-content: flex-end;
-          margin-bottom: 15px;
-          font-size: 14px;
-          color: #333;
-        }
-           .agency-info2 {
-          display: flex;
-           justify-content: space-between;
-          margin-bottom: 15px;
-          font-size: 14px;
-          color: #333;
-        }
-          .agency-info3 {
-          display: flex;
-           justify-content: flex-start;
-          margin-bottom: 15px;
-          font-size: 14px;
-          color: #333;
-        }
-          
-        .separator {
-          border-top: 1px solid #000;
-          margin: 10px 0;
-        }
-        .header-title {
-      display: flex;           /* Enables flex layout */
-      justify-content: flex-start; /* Aligns content to the left */
-      align-items: center;     /* Vertically centers content */
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <style>
+    body {
+      font-family: "Times New Roman", serif;
+      font-size: 14px;
+      color: #000;
+      padding: 30px;
+      background-color: #fff;
+    }
+
+    .top-note {
+      text-align: left;
       font-size: 16px;
+      margin-bottom: 10px;
+    }
+
+    .row {
+      display: flex;
+      justify-content: space-between;
+      margin-bottom: 15px;
+    }
+
+    .left, .right {
+      width: 48%;
+      line-height: 1.6;
+    }
+
+    .subject {
+      margin: 50px 0 10px 0;
       font-weight: bold;
-      margin: 15px 0;
     }
-    
-        .static-text {
-          font-size: 14px;
-          margin: 10px 0;
-          text-align: justify;
-        }
-        .info-label {
-          font-weight: bold;
-        }
-    .info-item {
-      margin-bottom: 10px;     /* Increased spacing */
-      padding: 8px;            /* Adds padding inside */
-      line-height: 1.5;        /* Improves readability */
-      display: flex;           
-      justify-content: space-around;  /* Equal spacing around items */
-      align-items: center;     /* Vertically centers content */
+
+    .content {
+      line-height: 1.8;
+      margin-bottom: 15px;
+      text-align: justify;
     }
-    
-      table {
-                  width: 80%;
-                  border-collapse: collapse;
-                  margin-top: 20px;
-                }
-                th, td {
-                  padding: 10px;
-                  text-align: left;
-            
-                }
-                th {
-                  font-weight: bold;
-                }
-                .header-title {
-                  text-align: center;
-                  font-size: 14px;
-                  font-weight: bold;
-                  justify-content: flex-start;
-                
-                }
-    
-    
-      .footer-details {
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 15px;
+    }
+
+    td {
+      padding: 6px 0;
+      vertical-align: top;
+    }
+
+    td.label {
+      width: 35%;
+      font-weight: bold;
+    }
+
+    td.colon {
+      width: 5%;
+    }
+
+    .footer-note {
       margin-top: 20px;
-      font-size: 14px;
       font-weight: bold;
-      width: 100%;               /* Removed quotes */
-      display: flex;            /* Added flex display */
-      justify-content: space-between; /* Aligns items with space between */
     }
-    
-               .static-Top {
-    
-     
-      
-      font-size: 14px;
-     
+
+    .signature {
+      display: flex;
+      justify-content: space-between;
+      margin-top: 40px;
+      font-weight: bold;
     }
-      </style>
-    </head>
-    <body>
-      <!-- Mail Header -->
-      <div class="mail-header">
-        <div style="display: flex; align-items: center;">
-          <img src="https://upload.wikimedia.org/wikipedia/commons/4/4e/Gmail_Icon.png" alt="Gmail Icon">
-          <span class="gmail-text">Gmail</span>
-        </div>
-        <div class="agency-info">
-          <span><strong>${selectedHistory.agency_select || '----------'}</strong> &lt;${selectedHistory.agency_email || '----------'}&gt;</span>
-        </div>
-      </div>
-    
-      <div class="separator"></div>
-    
-      <!-- Header -->
-      <div class="header-title">PRE POLICE REPO INTIMATION OF VEHICLE ${selectedHistory.rc_no || '----------'} </div>
-    
-      <div class="separator"></div>
-    
-        <div class="agency-info2">
-      <span><strong>${selectedHistory.agency_select || '----------'}</strong> &lt;${selectedHistory.agency_email || '----------'}&gt;</span>
-      <span>${selectedHistory.email_entrydate || '----------'}</span>
+  </style>
+</head>
+
+<body>
+
+  
+
+  <div style="margin-bottom: 10px;">
+    Booking Date :- ${selectedHistory.form_date || '----------'}
+  </div>
+
+  <div class="row">
+    <div class="left">
+      <strong>To</strong><br/>
+          PSO SIR,<br/>
+      Police Inspector,<br/>
+   
     </div>
-    
-      <div class="agency-info3">
-      <span><strong>To </strong></span>
-      <span style="padding: 0 8px;">:</span> <!-- Extra padding for space -->
-      <span>${selectedHistory.police_station_email || '----------'}</span>
+
+    <div class="right">
+      <strong>From</strong><br/>
+      ${selectedHistory.agency_select || '----------'},<br/>
+     105A – 105B 1ST FLOOR, SATKAR BUILDING, UNAPANI ROAD, DELHI GATE, SURAT 395003
     </div>
-    
-    
-          <div class="static-Top">
-    
-                To</br>
-                Police Inspector,</br>
-                    ${selectedHistory.police_station_area || '------'}</br>
-                 ${selectedHistory.police_station_address || '------'}</br>
-        
-                  
-    
-              </div>
-    
-      <!-- Static Message -->
-      <div class="static-text">
-        This is to inform you that the below customer has defaulted in payment and has not shown up to pay even after several reminders. We are going to repossess the vehicle.
-      </div>
-    
-      <!-- Table for Dynamic Vehicle Details -->
-              <table>
-            
-              <tr>
-                <th>Loan Agreement No</th>
-                  <td><strong>:</strong></td>
-                <td>${selectedHistory.loan_no || '----------'
-      }</td>
-              </tr>
-                </tr>
-                <th>Customer Name</th>
-                  <td><strong>:</strong></td>
-                <td>${selectedHistory.customer_name || '----------'}</td>
-              </tr>
-               <tr>
-                <th>Vehicle Registration No</th>
-                  <td><strong>:</strong></td>
-                <td>${selectedHistory.rc_no || '----------'}</td>
-              </tr>
-              <tr>
-                <th>Product Model</th>
-                  <td><strong>:</strong></td>
-                <td>${selectedHistory.product || '----------'}</td>
-            
-                </tr>
-              <tr>
-                <th>Engine No</th>
-                  <td><strong>:</strong></td>
-                <td>${selectedHistory.engine_no || '----------'}</td>
-              </tr>
-              <tr>
-                <tr>
-                <th>Chassis No</th>
-                  <td><strong>:</strong></td>
-                <td>${selectedHistory.chassis_no || '----------'}</td>
-              </tr>
-               
-            <!-- Date and Time Row -->
-        <tr>
-          <th>Date</th>
-            <td><strong>:</strong></td>
-          <td>${selectedHistory.form_date || '----------'}</td>
-        </tr>
-        <tr>
-          <th>Time</th>
-            <td><strong>:</strong></td>
-          <td>${selectedHistory.form_time || '----------'}</td>
-        </tr>
-    
-            </table>
-    
-      <!-- Footer Text -->
-      <div class="static-text">
-        Please do not take any complaints of the vehicle being stolen from the customer.
-      </div>
-    
-      <!-- Footer Details -->
-      <div class="footer-details">
-        <p>${selectedHistory.finance_name || '----------'}</p>
-        <p>${selectedHistory.agency_select || '----------'}</p>
-      </div>
-    </body>
-    </html>
-    
-        `;
+  </div>
+
+  <div class="subject">
+    Subject : PRE INTIMATION of Repossession of Vehicle Agreement No
+    <span>${selectedHistory.loan_no || '----------'}</span>
+  </div>
+
+  <div class="content">
+    This is to inform you that the below customer has defaulted in payment and has not shown up to pay money even after several reminders. We are going to repossess the vehicle.
+  </div>
+
+  <table>
+    <tr>
+      <td class="label">Loan No</td>
+      <td class="colon">:</td>
+      <td>${selectedHistory.loan_no || '----------'}</td>
+    </tr>
+    <tr>
+      <td class="label">Customer Name</td>
+      <td class="colon">:</td>
+      <td>${selectedHistory.customer_name || '----------'}</td>
+    </tr>
+    <tr>
+      <td class="label">Reg No</td>
+      <td class="colon">:</td>
+      <td>${selectedHistory.rc_no || '----------'}</td>
+    </tr>
+    <tr>
+      <td class="label">Asset Model</td>
+      <td class="colon">:</td>
+      <td>${selectedHistory.product || '----------'}</td>
+    </tr>
+    <tr>
+      <td class="label">Chassis No</td>
+      <td class="colon">:</td>
+      <td>${selectedHistory.chassis_no || '----------'}</td>
+    </tr>
+    <tr>
+      <td class="label">Engine No</td>
+      <td class="colon">:</td>
+      <td>${selectedHistory.engine_no || '----------'}</td>
+    </tr>
+    <tr>
+      <td class="label">Repossession Address</td>
+      <td class="colon">:</td>
+      <td>${selectedHistory.repposession_address || '----------'}</td>
+    </tr>
+    <tr>
+      <td class="label">Date</td>
+      <td class="colon">:</td>
+      <td>${selectedHistory.form_date || '----------'}</td>
+    </tr>
+    <tr>
+      <td class="label">Time</td>
+      <td class="colon">:</td>
+      <td>${selectedHistory.form_time || '----------'}</td>
+    </tr>
+  </table>
+
+  <div class="footer-note">
+    Please do not take any complaints of vehicle being stolen from the customer.
+  </div>
+
+  <div class="signature">
+    <div>${selectedHistory.finance_name || '----------'}</div>
+    <div>Behalf of ${selectedHistory.agency_select || '----------'}</div>
+  </div>
+
+</body>
+</html>
+`;
+
 
 
 
@@ -1466,214 +969,174 @@ const ListingScreen = () => {
     setModalVisible(false);
 
     const htmlContent = `
-          <html>
-            <head>
-              <style>
-                body {
-                  font-family: 'Inter-Regular', sans-serif;
-                  font-size: 14px;
-                  color: black;
-                  padding: 20px;
-                  background-color: white;
-                }
-                .mail-header {
-                  display: flex;
-                  justify-content: space-between;
-                  align-items: center;
-                  margin-bottom: 15px;
-                }
-                .mail-header img {
-                  width: 30px;
-                  height: 30px;
-                  margin-right: 8px;
-                }
-                .mail-header .gmail-text {
-                  font-size: 14px;
-                  font-weight: bold;
-                }
-                .agency-info {
-                  display: flex;
-                  justify-content: flex-end;
-                  margin-bottom: 15px;
-                  font-size: 14px;
-                  color: #333;
-                }
-                .agency-info2 {
-                  display: flex;
-                  justify-content: space-between;
-                  margin-bottom: 15px;
-                  font-size: 14px;
-                  color: #333;
-                }
-                .agency-info3 {
-                  display: flex;
-                  justify-content: flex-start;
-                  margin-bottom: 15px;
-                  font-size: 14px;
-                  color: #333;
-                }
-                .separator {
-                  border-top: 1px solid #000;
-                  margin: 10px 0;
-                }
-                .header-title {
-                  display: flex;
-                  justify-content: flex-start;
-                  align-items: center;
-                  font-size: 16px;
-                  font-weight: bold;
-                  margin: 15px 0;
-                }
-                .static-text {
-                  font-size: 14px;
-                  margin: 10px 0;
-                  text-align: justify;
-                }
-                .info-label {
-                  font-weight: bold;
-                }
-                .info-item {
-                  margin-bottom: 10px;
-                  padding: 8px;
-                  line-height: 1.5;
-                  display: flex;
-                  justify-content: space-around;
-                  align-items: center;
-                }
-                table {
-                  width: 80%;
-                  border-collapse: collapse;
-                  margin-top: 20px;
-                }
-                th, td {
-                  padding: 10px;
-                  text-align: left;
-                 
-                }
-                th {
-                  font-weight: bold;
-                }
-                .footer-details {
-                  margin-top: 20px;
-                  font-size: 14px;
-                  font-weight: bold;
-                 width: 100%;  
-                  justify-content: space-between;
-                }
-                .static-Top {
-                  font-size: 14px;
-                }
-              </style>
-            </head>
-            <body>
-              <!-- Mail Header -->
-              <div class="mail-header">
-                <div style="display: flex; align-items: center;">
-                  <img src="https://upload.wikimedia.org/wikipedia/commons/4/4e/Gmail_Icon.png" alt="Gmail Icon">
-                  <span class="gmail-text">Gmail</span>
-                </div>
-                <div class="agency-info">
-                  <span><strong>${selectedHistory.agency_select || '----------'}</strong> &lt;${selectedHistory.agency_email || '----------'}&gt;</span>
-                </div>
-              </div>
-      
-              <div class="separator"></div>
-      
-              <!-- Header Title -->
-            <div class="header-title">POST POLICE REPO INTIMATION OF VEHICLE ${selectedHistory.rc_no || '----------'} </div>
-      
-              <div class="separator"></div>
-      
-              <!-- Agency Info -->
-              <div class="agency-info2">
-                <span><strong>${selectedHistory.agency_select || '----------'}</strong> &lt;${selectedHistory.agency_email || '----------'}&gt;</span>
-                <span>${selectedHistory.email_entrydate || '----------'}</span>
-              </div>
-      
-              <!-- Recipient Info -->
-              <div class="agency-info3">
-                <span><strong>To </strong></span>
-                <span style="padding: 0 8px;">:</span>
-                <span>${selectedHistory.police_station_email || '----------'}</span>
-              </div>
-      
-              <div class="static-Top">
-                To</br>
-                Police Inspector,</br>
-                    ${selectedHistory.police_station_area || '------'}</br>
-              ${selectedHistory.police_station_address || '------'}</br>
-        
-              </div>
-      
-              <!-- Static Message -->
-              <div class="static-text">
-                This is to inform you that below customer has defaulted in payment and has not shown up to pay even after several reminders. We had repossessed the vehicle.
-              </div>
-      
-              <!-- Vehicle Details Table -->
-              <table>
-            
-              <tr>
-                <th>Loan Agreement No</th>
-                  <td><strong>:</strong></td>
-                <td>${selectedHistory.loan_no || '----------'
-      }</td>
-              </tr>
-                </tr>
-                <th>Customer Name</th>
-                  <td><strong>:</strong></td>
-                <td>${selectedHistory.customer_name || '----------'}</td>
-              </tr>
-               <tr>
-                <th>Vehicle Registration No</th>
-                  <td><strong>:</strong></td>
-                <td>${selectedHistory.rc_no || '----------'}</td>
-              </tr>
-              <tr>
-                <th>Product Model</th>
-                  <td><strong>:</strong></td>
-                <td>${selectedHistory.product || '----------'}</td>
-            
-                </tr>
-              <tr>
-                <th>Engine No</th>
-                  <td><strong>:</strong></td>
-                <td>${selectedHistory.engine_no || '----------'}</td>
-              </tr>
-              <tr>
-                <tr>
-                <th>Chassis No</th>
-                  <td><strong>:</strong></td>
-                <td>${selectedHistory.chassis_no || '----------'}</td>
-              </tr>
-               
-            <!-- Date and Time Row -->
-        <tr>
-          <th>Date</th>
-            <td><strong>:</strong></td>
-          <td>${selectedHistory.form_date || '----------'}</td>
-        </tr>
-        <tr>
-          <th>Time</th>
-            <td><strong>:</strong></td>
-          <td>${selectedHistory.form_time || '----------'}</td>
-        </tr>
-    
-            </table>
-      
-              <!-- Footer Text -->
-              <div class="static-text">
-                <p>Please do not take any complaints of the vehicle being stolen from the customer.</p>
-              </div>
-      
-              <!-- Footer Details -->
-              <div class="footer-details">
-                <p>${selectedHistory.finance_name || '----------'}</p>
-             <p>${selectedHistory.agency_select || '----------'}</p>
-              </div>
-            </body>
-          </html>
-        `;
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <style>
+    body {
+      font-family: "Times New Roman", serif;
+      font-size: 14px;
+      color: #000;
+      padding: 30px;
+      background-color: #fff;
+    }
+
+    .top-note {
+      text-align: left;
+      font-size: 16px;
+      margin-bottom: 10px;
+    }
+
+    .row {
+      display: flex;
+      justify-content: space-between;
+      margin-bottom: 15px;
+    }
+
+    .left, .right {
+      width: 48%;
+      line-height: 1.6;
+    }
+
+    .subject {
+      margin: 50px 0 10px 0;
+      font-weight: bold;
+    }
+
+    .content {
+      line-height: 1.8;
+      margin-bottom: 15px;
+      text-align: justify;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 15px;
+    }
+
+    td {
+      padding: 6px 0;
+      vertical-align: top;
+    }
+
+    td.label {
+      width: 35%;
+      font-weight: bold;
+    }
+
+    td.colon {
+      width: 5%;
+    }
+
+    .footer-note {
+      margin-top: 20px;
+      font-weight: bold;
+    }
+
+    .signature {
+      display: flex;
+      justify-content: space-between;
+      margin-top: 40px;
+      font-weight: bold;
+    }
+  </style>
+</head>
+
+<body>
+
+
+
+  <div style="margin-bottom: 10px;">
+    Booking Date :- ${selectedHistory.form_date || '----------'}
+  </div>
+
+  <div class="row">
+    <div class="left">
+      <strong>To</strong><br/>
+          PSO SIR,<br/>
+      Police Inspector,<br/>
+   
+    </div>
+
+    <div class="right">
+      <strong>From</strong><br/>
+      ${selectedHistory.agency_select || '----------'},<br/>
+     105A – 105B 1ST FLOOR, SATKAR BUILDING, UNAPANI ROAD, DELHI GATE, SURAT 395003
+    </div>
+  </div>
+
+  <div class="subject">
+    Subject : POST INTIMATION of Repossession of Vehicle Agreement No
+    <span>${selectedHistory.loan_no || '----------'}</span>
+  </div>
+
+  <div class="content">
+    This is to inform you that the below customer has defaulted in payment and has not shown up to pay money even after several reminders. We are going to repossess the vehicle.
+  </div>
+
+  <table>
+    <tr>
+      <td class="label">Loan No</td>
+      <td class="colon">:</td>
+      <td>${selectedHistory.loan_no || '----------'}</td>
+    </tr>
+    <tr>
+      <td class="label">Customer Name</td>
+      <td class="colon">:</td>
+      <td>${selectedHistory.customer_name || '----------'}</td>
+    </tr>
+    <tr>
+      <td class="label">Reg No</td>
+      <td class="colon">:</td>
+      <td>${selectedHistory.rc_no || '----------'}</td>
+    </tr>
+    <tr>
+      <td class="label">Asset Model</td>
+      <td class="colon">:</td>
+      <td>${selectedHistory.product || '----------'}</td>
+    </tr>
+    <tr>
+      <td class="label">Chassis No</td>
+      <td class="colon">:</td>
+      <td>${selectedHistory.chassis_no || '----------'}</td>
+    </tr>
+    <tr>
+      <td class="label">Engine No</td>
+      <td class="colon">:</td>
+      <td>${selectedHistory.engine_no || '----------'}</td>
+    </tr>
+    <tr>
+      <td class="label">Repossession Address</td>
+      <td class="colon">:</td>
+      <td>${selectedHistory.repposession_address || '----------'}</td>
+    </tr>
+    <tr>
+      <td class="label">Date</td>
+      <td class="colon">:</td>
+      <td>${selectedHistory.form_date || '----------'}</td>
+    </tr>
+    <tr>
+      <td class="label">Time</td>
+      <td class="colon">:</td>
+      <td>${selectedHistory.form_time || '----------'}</td>
+    </tr>
+  </table>
+
+  <div class="footer-note">
+    Please do not take any complaints of vehicle being stolen from the customer.
+  </div>
+
+  <div class="signature">
+    <div>${selectedHistory.finance_name || '----------'}</div>
+    <div>Behalf of ${selectedHistory.agency_select || '----------'}</div>
+  </div>
+
+</body>
+</html>
+`;
+
 
     try {
       const options = {
@@ -1800,11 +1263,13 @@ const ListingScreen = () => {
   }, []);
 
   const fetchFinanceList = async () => {
+
     let rentAgencyId = 0;
     let staff_id = 0;
 
     try {
       setLoading(true);
+
       const response = await fetch(ENDPOINTS.Finance_List(rentAgencyId, staff_id));
       const result = await response.json();
 
@@ -1814,7 +1279,7 @@ const ListingScreen = () => {
         setFilteredData(result.payload)
       } else {
         setFinanceList([]);
-
+        ToastAndroid.show("No finance data found", ToastAndroid.SHORT);
       }
     } catch (error) {
       console.log("Finance list fetch error:", error.message);
@@ -1871,6 +1336,7 @@ const ListingScreen = () => {
           Pso Confirm/Cancel List
         </Text>
 
+
         <View
           style={{
             width: '30%',
@@ -1891,7 +1357,7 @@ const ListingScreen = () => {
 
 
               const payload = {
-                finance_name: "",
+                finance_name_show: "",
                 from_date: "",
                 end_date: "",
               };
@@ -1966,7 +1432,7 @@ const ListingScreen = () => {
 
           }}>
           <View style={{
-            width: 30, // निश्चित width दी है
+            width: 30,  // निश्चित width दी है
             height: 50, // पूरी height ली है
             justifyContent: 'center',
             alignItems: 'center',
@@ -2009,29 +1475,21 @@ const ListingScreen = () => {
         </View>
 
       </View>
-      {(text !== null || selectedType !== null || fromDate !== '' || toDate !== '' || resultCount > 0) &&
-        (
-          <View style={{
-            paddingVertical: 8,
-            paddingHorizontal: 15,
-            backgroundColor: '#f2f2f2',
-            borderBottomWidth: 1,
-            borderColor: '#ddd'
-          }}>
-            <Text style={{
-              fontSize: 14,
-              fontFamily: 'Inter-Medium',
-              color: '#333'
-            }}>
-              {resultCount === 0
-                ? `No results found${text ? ` for "${text}"` : ''}`
-                : `Showing ${resultCount} result${resultCount !== 1 ? 's' : ''}`
-              }
-            </Text>
-
-
-          </View>
-        )}
+      <View style={{
+        paddingVertical: 8,
+        paddingHorizontal: 15,
+        backgroundColor: '#f2f2f2',
+        borderBottomWidth: 1,
+        borderColor: '#ddd'
+      }}>
+        <Text style={{
+          fontSize: 14,
+          fontFamily: 'Inter-Medium',
+          color: '#333'
+        }}>
+          Showing {resultCount} result{resultCount !== 1 ? 's' : ''}
+        </Text>
+      </View>
 
       {/* Table Header */}
       <View style={{ backgroundColor: 'white' }}>
@@ -2162,7 +1620,6 @@ const ListingScreen = () => {
                 </Text>
               </View>
             }
-            contentContainerStyle={{ paddingBottom: keyboardVisible ? 340 : 80 }}
           />
         )}
       </View>
@@ -2249,13 +1706,13 @@ const ListingScreen = () => {
                   {[
                     { label: 'Name', value: selectedHistory.customer_name || '-----' },
                     { label: 'RC No', value: selectedHistory.rc_no || '-----' },
+                    { label: 'Date', value: selectedHistory.form_date || '-----' },
+                    { label: 'Time', value: selectedHistory.form_time || '-----' },
+                    { label: 'Loan/Agreement No', value: selectedHistory.loan_agreement_no || '-----' },
                     { label: 'Engine No', value: selectedHistory.engine_no || '-----' },
                     { label: 'Chassis No', value: selectedHistory.chassis_no || '-----' },
-                    { label: 'Loan/Agreement No', value: selectedHistory.loan_agreement_no || '-----' },
-                    { label: 'Repossession Agent', value: selectedHistory.reposession_agent || '-----' },
-                    { label: 'Intimation Date', value: `${selectedHistory.form_date || '-----'} ${selectedHistory.form_time || '-----'}` }, // ✅ Combined
                     { label: 'Entry Date', value: selectedHistory.entrydate || '-----' },
-
+                    { label: 'Repossession Agent', value: selectedHistory.reposession_agent || '-----' },
                   ].map((item, index) => (
                     <View
                       key={index}
@@ -2567,7 +2024,7 @@ const ListingScreen = () => {
                         permissions.pso_list.prepostdownload
                       ) && (
                           <TouchableOpacity
-                            onPress={PreDownloadPDF}
+                            onPress={PrePdfAfterMail}
                             style={{
                               backgroundColor: 'white',
                               paddingVertical: 12,
@@ -2611,7 +2068,7 @@ const ListingScreen = () => {
                         permissions.pso_list.prepostdownload
                       ) && (
                           <TouchableOpacity
-                            onPress={PostDownloadPDF}
+                            onPress={PostPdfAfterMail}
                             style={{
                               backgroundColor: 'white',
                               paddingVertical: 12,
@@ -2655,6 +2112,7 @@ const ListingScreen = () => {
           </View>
         </TouchableOpacity>
       </Modal>
+
       {/* Filter Pso list Finance wise */}
       <Modal
         animationType="slide"
@@ -2680,6 +2138,7 @@ const ListingScreen = () => {
             <TouchableOpacity
               onPress={() => {
                 setModalVisible2(false);
+
               }}
               style={{
 
@@ -2811,7 +2270,7 @@ const ListingScreen = () => {
               onPress={() => setShowFromPicker(true)}
               style={{
                 borderWidth: 1,
-                borderColor: fromErrorMessage ? 'red' : '#ccc',
+                borderColor: '#ccc',
                 padding: 10,
                 borderRadius: 5,
                 marginBottom: 10,
@@ -2840,7 +2299,7 @@ const ListingScreen = () => {
               onPress={() => setShowToPicker(true)}
               style={{
                 borderWidth: 1,
-                borderColor: toDateErrorMessage ? 'red' : '#ccc',
+                borderColor: '#ccc',
                 padding: 10,
                 borderRadius: 5,
                 marginBottom: 10,
@@ -2876,7 +2335,6 @@ const ListingScreen = () => {
                   setFromDate('');
                   setToDate('');
 
-
                 }}
                 style={{
                   padding: 10, width: '40%', backgroundColor: 'white',
@@ -2910,7 +2368,7 @@ const ListingScreen = () => {
                       setFromErrorMessage('From Date is required');
                     }
                     if (!toDate) {
-                      setToDateErrorMessage('Till Date is required');
+                      setToDateErrorMessage('To Date is required');
                     }
                     return;
                   }
@@ -2950,15 +2408,17 @@ const ListingScreen = () => {
             {/* FROM DateTime Picker */}
             {showFromPicker && (
               <DateTimePicker
-                value={new Date()}
+                value={fromDate ? new Date(fromDate) : new Date()} // Use existing fromDate if available, else today
                 mode="date"
                 display="default"
                 maximumDate={new Date()}
                 onChange={(event, selectedDate) => {
                   setShowFromPicker(false);
-                  if (selectedDate) {
+                  if (event.type === 'set' && selectedDate) {
+                    // Only set the date when user confirms (not when cancelled)
                     setFromDate(formatDate(selectedDate));
                   }
+                  // If event.type is 'dismissed' or 'cancel', do nothing
                 }}
               />
             )}
@@ -2966,18 +2426,18 @@ const ListingScreen = () => {
             {/* TO DateTime Picker */}
             {showToPicker && (
               <DateTimePicker
-                value={new Date()}
+                value={toDate ? new Date(toDate) : new Date()} // Use existing toDate if available
                 mode="date"
                 display="default"
                 maximumDate={new Date()}
+                minimumDate={fromDate ? new Date(fromDate) : new Date()}
                 onChange={(event, selectedDate) => {
                   setShowToPicker(false);
-                  if (selectedDate) {
+                  if (selectedDate && event.type !== 'dismissed') {
+                    // Only set date when user confirms, not when cancels
                     setToDate(formatDate(selectedDate));
                   }
                 }}
-
-                minimumDate={fromDate ? new Date(fromDate) : new Date()}
               />
             )}
 
